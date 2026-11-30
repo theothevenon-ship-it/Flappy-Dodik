@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
   <script src="obstacles.js?v=10" defer></script>
-  <script src="game.js?v=13" defer></script>
+  <script src="game.js?v=14" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -56,7 +56,7 @@
     <section id="home" class="home" aria-labelledby="title">
       <div class="intro">
         <h1 id="title"><span>FLAPPY</span><strong>DODIK</strong></h1>
-        <p>Le restaurant a fermé.<br>Le salaire, non.</p>
+        <p>Le resto a fermé. Le salaire, non.</p>
       </div>
       <img class="hero" src="assets/dodik.png" width="175" height="180" alt="Dodik tenant un poisson">
       <div class="actions">
@@ -68,7 +68,7 @@
 
     <section id="result" class="result" hidden aria-labelledby="outcome">
       <div class="receipt">
-        <span class="label" id="receipt-label">Situation administrative</span>
+        <span class="label" id="receipt-label" hidden></span>
         <h2 id="outcome">EMBAUCHÉ !</h2>
         <p id="crash-reason"></p>
         <p id="audit-result" class="audit-result" hidden>Contrôle classé sans suite</p>
@@ -90,13 +90,10 @@
     </section>
 
     <dialog id="brief" aria-labelledby="brief-title">
-      <h2 id="brief-title">Avant de décoller</h2>
-      <p>Touche l’écran, clique ou appuie sur Espace pour voler. Évite les contrats, même quand les blocs bougent.</p>
-      <dl>
-        <div><dt>Poisson</dt><dd>Absorbe un contrat.</dd></div>
-        <div><dt>Jeton Fortnite</dt><dd>Traverse les blocs pendant 6 s.</dd></div>
-        <div><dt>Peugeot 206</dt><dd>Accélère et raccourcit les sauts pendant 8 s.</dd></div>
-      </dl>
+      <h2 id="brief-title">Le resto a fermé.</h2>
+      <p>Dodik était en alternance derrière les fourneaux. Puis son employeur est parti en liquidation.</p>
+      <p>Les fourneaux sont froids. Pourtant, le salaire tombe encore.</p>
+      <p class="brief-last">Le plan de Dodik est simple. Tant que ça tombe, ne surtout toucher à rien.</p>
       <button id="takeoff" class="primary" type="button" autofocus><span>DÉCOLLER</span><span class="arrow" aria-hidden="true">→</span></button>
     </dialog>
 

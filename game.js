@@ -115,6 +115,8 @@ let eventAt = 0;
 let nextEventIsMessage = true;
 let messageIndex = 0;
 let toastUntil = 0;
+let nextNoticeAt = 0;
+let queuedStory = null;
 let crashedAt = 0;
 let rareLast = false;
 let soundEnabled = false;
@@ -125,7 +127,7 @@ let challengeDay = "";
 let offerRandom = Math.random;
 let drawOffer = freeOffers;
 let spawned = 0;
-let bonusAt = 0;
+let firstItem = 0;
 let shield = false;
 let deflection;
 let godUntil = 0;
@@ -141,7 +143,6 @@ const pickupArt = byId("pickup-art").getContext("2d");
 const godStatus = byId("god-status");
 const storm = byId("storm");
 const photo = byId("message-photo");
-const FORTNITE_NOTICES = ["Le bus de combat dépose Dodik", "La tempête attendra", "Top 1 du service"];
 let hiredFor;
 let precision = 0;
 let auditCleared = 0;
@@ -319,7 +320,7 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
   offerRandom = daily ? seededRandom(seed) : Math.random;
   drawOffer = daily ? makeOfferDrawer(seededRandom(seed ^ 0x9e3779b9)) : freeOffers;
   spawned = 0;
-  bonusAt = 4 + Math.floor(offerRandom() * 5);
+  firstItem = Math.floor(offerRandom() * 3);
   shield = false;
   deflection = undefined;
   godUntil = turboUntil = 0;
@@ -334,8 +335,9 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
   player = { y: ceiling + (floor - ceiling) * .52, v: IMPULSE, kick: 1, angle: -.28 };
   opening = player.y - 5;
   spawnIn = 0;
-  toastUntil = 0;
-  eventAt = 6 + Math.random() * 3;
+  toastUntil = nextNoticeAt = 0;
+  queuedStory = null;
+  eventAt = 11 + Math.random() * 4;
   nextEventIsMessage = true;
   rareLast = false;
   obstacles = [];
@@ -385,7 +387,7 @@ window.addEventListener("keydown", event => {
 function playerLane(width) { return Math.min(115, width * .26); }
 function playerX() { return playerLane(viewWidth); }
 
-function notice(message, credit = "", alert = false, sender = "", kind = "") {
+function notice(message, credit = "", alert = false, sender = "") {
   byId("notice").textContent = message;
   byId("credit").textContent = credit;
   const senderLabel = byId("sender");
@@ -395,15 +397,21 @@ function notice(message, credit = "", alert = false, sender = "", kind = "") {
   avatar.hidden = !sender;
   avatar.textContent = sender.slice(0, 1);
   photo.hidden = sender !== "Carla";
-  toast.dataset.urgent = false;
   toast.dataset.message = Boolean(sender);
   toast.dataset.alert = alert;
-  toast.dataset.kind = kind || (credit.startsWith("+") ? "cash" : "event");
+  toast.dataset.kind = credit.startsWith("+") ? "cash" : "event";
   toast.classList.remove("toast-enter");
   toast.hidden = false;
   void toast.offsetWidth;
   toast.classList.add("toast-enter");
-  toastUntil = elapsed + (sender === "Carla" ? 5 : sender ? 4.1 : 1.65);
+  toastUntil = elapsed + (sender === "Carla" ? 5 : sender ? 4.2 : 2.4);
+  nextNoticeAt = toastUntil + 6;
+}
+
+function canNotify() {
+  if (!toast.hidden || elapsed < nextNoticeAt || elapsed < godUntil || elapsed < turboUntil || pickupRemaining) return false;
+  return !obstacles.some(obstacle => (obstacle.car || obstacle.bonus || obstacle.token)
+    && obstacle.x + 50 >= playerX() - 15 && obstacle.x + 50 < playerX() + 230);
 }
 
 function updateNextOffer() {
@@ -431,15 +439,13 @@ function cleared(obstacle) {
   showScore();
   const level = PHASE_MONTHS.filter(month => score >= month).length - 1;
   if (level !== phase) setPhase(level);
-  const availableNotice = toast.hidden || (toast.dataset.message !== "true" && toast.dataset.urgent !== "true");
+  const availableNotice = canNotify();
   if (obstacle.audit === 3 && auditCleared === 3) {
     unlockStamp("audit");
-    notice("Contrôle classé sans suite", close ? "+" + amount(PRECISION_BONUS) : "");
-    toast.dataset.urgent = true;
-    toastUntil = elapsed + 2.8;
+    queuedStory = { args: ["Contrôle classé sans suite"], expires: elapsed + 18 };
   } else if (close && availableNotice) {
     notice("Prime de justesse", "+" + amount(PRECISION_BONUS));
-  } else if ((score === 1 || score % 4 === 0 || PHASE_MONTHS.includes(score))
+  } else if ((score === 1 || PHASE_MONTHS.includes(score))
       && availableNotice) {
     const headline = score === 1 ? CREDITS[0] : score === 3 || score === 12 ? CREDITS[2] : pick(CREDITS);
     notice(headline, "+" + amount(MONTHLY_SALARY));
@@ -479,13 +485,19 @@ function setObstacleCenter(obstacle, low, high) {
 }
 
 function spawn(speed, difficulty) {
+  const number = spawned + 1;
+  const itemIndex = number === 3 ? 0 : number >= 11 && (number - 11) % 7 === 0
+    ? 1 + (number - 11) / 7 : -1;
+  const item = itemIndex < 0 ? "" : ["fish", "car", "token"][(firstItem + itemIndex) % 3];
   const audit = spawned >= 6 && spawned < 9 ? spawned - 5 : 0;
-  const moving = spawned >= 9 && (spawned % 2 === 1 || spawned >= 15);
+  const moving = !item && spawned >= 9 && (spawned % 2 === 1 || spawned >= 15);
   const motionRange = moving ? Math.min(50, 23 + (spawned - 9) * 2) : 0;
   const gap = Math.min(218 - 63 * difficulty - (audit ? 14 : 0), floor - ceiling - 45);
   if (spawned === 5) {
-    notice("Passe me voir. J’ai trois postes pour toi.", "", false, "Le chef");
-    toast.dataset.urgent = true;
+    queuedStory = {
+      args: ["Passe me voir. J’ai trois postes pour toi.", "", false, "Le chef"],
+      expires: elapsed + 7
+    };
   }
   const swing = 70 + 27 * difficulty;
   const offset = spawned === 0 ? 0 : (offerRandom() - .5) * 2 * swing;
@@ -496,9 +508,10 @@ function spawn(speed, difficulty) {
   const obstacle = {
     x: viewWidth + 10, baseCenter: opening, center: opening, gap, variant, passed: false,
     bornAt: elapsed, motion: motionRange, direction: spawned % 4 < 2 ? 1 : -1,
-    bonus: ++spawned === bonusAt, token: spawned % 8 === 3, car: spawned % 12 === 2, deflected: false, clearance: Infinity, audit
+    bonus: item === "fish", token: item === "token", car: item === "car", deflected: false, clearance: Infinity, audit
   };
   if (obstacle.motion) setObstacleCenter(obstacle, ceiling, floor);
+  spawned++;
   obstacles.push(obstacle);
   updateNextOffer();
   // Distance sets the spacing even as the horizontal speed increases.
@@ -526,9 +539,6 @@ function collectCar() {
   turboUntil = elapsed + TURBO_SECONDS;
   player.v = clamp(player.v, TURBO_IMPULSE, -45);
   updateGodStatus();
-  notice("PEUGEOT 206", "Pied au plancher", false, "", "turbo");
-  toast.dataset.urgent = true;
-  toastUntil = elapsed + 2.4;
   tune([[155, 0, .13, .12], [215, .09, .18, .10], [315, .20, .22, .08]]);
   burst(playerX(), player.y + 12, 16, ["#ff7950", "#ffcb79", "#ffe4c1"]);
   holdPickup("car", "Peugeot 206", "+52 % de vitesse · sauts courts · 8 s");
@@ -537,9 +547,6 @@ function collectCar() {
 function collectToken() {
   godUntil = elapsed + GOD_SECONDS;
   updateGodStatus();
-  notice("Fortnite · God Mode", pick(FORTNITE_NOTICES), false, "", "fortnite");
-  toast.dataset.urgent = true;
-  toastUntil = elapsed + 2.8;
   tune([[440, 0, .17, .08], [660, .1, .2, .08], [880, .22, .3, .09]]);
   burst(playerX(), player.y, 26);
   holdPickup("token", "Fortnite · God Mode", "Traverse les obstacles · 6 s");
@@ -547,6 +554,8 @@ function collectToken() {
 
 function holdPickup(kind, title, effect) {
   pickupRemaining = 1;
+  toast.hidden = true;
+  nextNoticeAt = Math.max(nextNoticeAt, elapsed + 7);
   pickup.dataset.kind = kind;
   byId("pickup-title").textContent = title;
   byId("pickup-effect").textContent = effect;
@@ -593,7 +602,8 @@ function finish() {
   const precisionResult = byId("precision-result");
   precisionResult.hidden = !precision;
   precisionResult.textContent = "+" + amount(precision * PRECISION_BONUS) + " de justesse";
-  byId("receipt-label").textContent = challengeDay ? "Défi du " + challengeDay : "Situation administrative";
+  byId("receipt-label").hidden = !challengeDay;
+  byId("receipt-label").textContent = challengeDay ? "Défi du " + challengeDay : "";
   byId("record-label").textContent = challengeDay ? "Record du défi" : "Record";
   byId("share").hidden = !challengeDay;
   byId("share-status").hidden = true;
@@ -679,7 +689,6 @@ function update(dt) {
       obstacle.bonus = false;
       shield = true;
       byId("shield-status").hidden = false;
-      notice("Poisson prêt à prendre pour toi");
       tune([[610, 0, .14, .08], [880, .09, .16, .07]]);
       holdPickup("fish", "Poisson bouclier", "Absorbe un contrat");
       return;
@@ -709,7 +718,7 @@ function update(dt) {
       byId("shield-status").hidden = true;
       player.y = obstacle.center;
       player.v = 0;
-      notice("Le poisson a gobé le contrat");
+      if (canNotify()) notice("Le poisson a gobé le contrat");
       tune([[410, 0, .12, .09], [545, .08, .15, .06]]);
       break;
     }
@@ -718,7 +727,11 @@ function update(dt) {
   while (obstacles[0]?.x < -obstacleWidth - 10) obstacles.shift();
 
   if (elapsed > toastUntil && !toast.hidden) toast.hidden = true;
-  if (elapsed >= eventAt && elapsed > toastUntil + 2) {
+  if (queuedStory && elapsed >= queuedStory.expires) queuedStory = null;
+  if (queuedStory && canNotify()) {
+    notice(...queuedStory.args);
+    queuedStory = null;
+  } else if (elapsed >= eventAt && canNotify()) {
     if (nextEventIsMessage) {
       const [sender, message] = MESSAGES[messageIndex];
       messageIndex = (messageIndex + 1) % MESSAGES.length;
@@ -728,7 +741,7 @@ function update(dt) {
       notice(pick(alert ? ALERTS : UPDATES), "", alert);
     }
     nextEventIsMessage = !nextEventIsMessage;
-    eventAt = elapsed + 8 + Math.random() * 5;
+    eventAt = elapsed + 12 + Math.random() * 5;
   }
 
   for (const particle of particles) {
@@ -911,6 +924,20 @@ function drawBattleBus(age) {
   ctx.fillRect(x + 28, y + 18, 8, 8);
 }
 
+function drawItemBrackets(x, y, color) {
+  ctx.fillStyle = "#0c2027bb";
+  ctx.fillRect(x - 42, y - 25, 84, 50);
+  ctx.fillStyle = color;
+  for (const side of [-1, 1]) {
+    const edge = x + side * 41;
+    const inset = side < 0 ? edge : edge - 10;
+    ctx.fillRect(inset, y - 25, 10, 2);
+    ctx.fillRect(inset, y + 23, 10, 2);
+    ctx.fillRect(edge, y - 25, 2, 10);
+    ctx.fillRect(edge, y + 15, 2, 10);
+  }
+}
+
 function draw() {
   if (!player || !layoutReady) return;
   const animate = !motion.matches;
@@ -956,6 +983,7 @@ function draw() {
       const x = Math.round(obstacle.x + 50);
       const y = Math.round(obstacle.center + (obstacle.bonus ? -48 : 0));
       const bob = animate ? Math.round(Math.sin(elapsed * 5) * 3) : 0;
+      drawItemBrackets(x, y + bob, "#ffba8d");
       drawCar(x, y + bob);
       ctx.fillStyle = "#47292e";
       ctx.fillRect(x - 42, y + bob + 23, 84, 16);
@@ -969,16 +997,23 @@ function draw() {
       ctx.fillText("PEUGEOT 206", x, y + bob + 31);
     }
     if (obstacle.token) {
-      drawToken(Math.round(obstacle.x + 50), obstacle.center + (obstacle.bonus ? -48 : 0), animate);
+      const px = Math.round(obstacle.x + 50);
+      drawItemBrackets(px, obstacle.center, "#8deafa");
+      drawToken(px, obstacle.center, animate);
     }
     if (obstacle.bonus) {
       const bob = animate ? Math.round(Math.sin(elapsed * 6) * 3) : 0;
       const bonusX = Math.round(obstacle.x + 50);
       const bonusY = Math.round(obstacle.center + bob);
-      ctx.strokeStyle = "#f7de8a";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(bonusX - 28, bonusY - 19, 56, 38);
+      drawItemBrackets(bonusX, bonusY, "#ffe09d");
       drawFish(bonusX, bonusY);
+      ctx.fillStyle = "#342c21";
+      ctx.fillRect(bonusX - 40, bonusY + 25, 80, 16);
+      ctx.fillStyle = "#ffe09d";
+      ctx.font = "800 10px system-ui";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("BOUCLIER", bonusX, bonusY + 33);
     }
   }
   if (elapsed < turboUntil) drawTurbo();
