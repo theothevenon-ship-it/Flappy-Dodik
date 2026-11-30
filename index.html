@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <script src="obstacles.js?v=5" defer></script>
-  <script src="game.js?v=5" defer></script>
+  <script src="game.js?v=6" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -69,7 +69,14 @@
       </div>
     </section>
 
-    <footer class="bottom"><span id="footer-label">Évitez le retour à l’emploi.</span><span id="footer-value"></span></footer>
+    <footer class="bottom">
+      <span id="footer-home">Évitez le retour à l’emploi.</span>
+      <div id="next-offer" hidden>
+        <span class="offer-heading">À éviter</span>
+        <strong id="next-role"></strong>
+        <span id="next-detail"></span>
+      </div>
+    </footer>
   </main>
 </body>
 </html>

@@ -181,14 +181,14 @@ function setMode(value) {
   hud.hidden = value !== "playing";
   pilot.hidden = value === "home";
   byId("result").hidden = value !== "result";
-  byId("footer-label").textContent = value === "home" ? "Évitez le retour à l’emploi." : "Meilleur encaissement";
-  byId("footer-value").textContent = value === "home" ? "" : amount(best.amount);
+  byId("footer-home").hidden = value !== "home";
+  byId("next-offer").hidden = value === "home";
+  if (value === "playing") updateNextOffer();
 }
 
 function showScore() {
   money.textContent = amount(score * MONTHLY_SALARY);
   byId("duration").textContent = duration(score);
-  byId("footer-value").textContent = amount(best.amount);
   if (score && !motion.matches && money.animate) {
     money.animate([{ transform: "scale(1.09)", color: "#f7c66b" }, { transform: "scale(1)", color: "#fff3d4" }],
       { duration: 280, easing: "ease-out" });
@@ -259,8 +259,15 @@ function notice(message, credit = "", alert = false, sender = "") {
   toastUntil = elapsed + (sender ? 4.1 : 1.65);
 }
 
+function updateNextOffer() {
+  const next = obstacles.find(obstacle => !obstacle.passed)?.variant;
+  byId("next-role").textContent = next ? next.rows.join(" ") : "Aucune offre";
+  byId("next-detail").textContent = next?.detail ?? "";
+}
+
 function cleared(obstacle) {
   obstacle.passed = true;
+  updateNextOffer();
   score++;
   updateRecord();
   showScore();
@@ -289,6 +296,7 @@ function spawn(speed, difficulty) {
   const variant = drawJobOffer(late);
   rareLast = late;
   obstacles.push({ x: viewWidth + 10, center: opening, gap, variant, passed: false });
+  updateNextOffer();
   // Distance sets the spacing even as the horizontal speed increases.
   spawnIn = (292 - difficulty * 44) / speed;
 }
