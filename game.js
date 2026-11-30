@@ -269,7 +269,7 @@ function spawn(speed, difficulty) {
   const offset = first ? 0 : (Math.random() - .5) * 2 * swing;
   opening = clamp(opening + offset, ceiling + gap / 2 + 20, floor - gap / 2 - 20);
   const late = score >= 2 && !rareLast && Math.random() < .045 + difficulty * .3;
-  const variant = first ? OFFICE[0] : pick(late ? CONTACTS : OFFICE);
+  const variant = drawJobOffer(late);
   rareLast = late;
   obstacles.push({ x: viewWidth + 10, center: opening, gap, variant, passed: false });
   // Distance sets the spacing even as the horizontal speed increases.
