@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
   <script src="obstacles.js?v=11" defer></script>
-  <script src="game.js?v=16" defer></script>
+  <script src="game.js?v=17" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -100,9 +100,13 @@
         <h2 id="brief-title">Service terminé.</h2>
       </div>
       <div class="brief-story">
-        <p>Dodik avait son alternance et une place derrière les fourneaux. Faute de clients, le restaurant a fermé. Puis l’entreprise est partie en liquidation.</p>
-        <p>Puis le téléphone vibre. Un virement. Le resto a disparu, le salaire tombe encore.</p>
-        <p class="brief-last">Surtout, ne toucher à rien.</p>
+        <p>Dodik, alternant. Zéro client, rideau baissé. Le resto part en liquidation.</p>
+        <div class="brief-transfer">
+          <span>Notification bancaire</span>
+          <strong id="brief-credit">+1 400 €</strong>
+          <span>Libellé : salaire</span>
+        </div>
+        <p class="brief-last">Le seul truc qui bosse encore, c’est le virement. Dodik, surtout, ne touche à rien.</p>
       </div>
       <button id="takeoff" class="primary" type="button" autofocus><span>DÉCOLLER</span><span class="arrow" aria-hidden="true">→</span></button>
     </dialog>
@@ -131,6 +135,17 @@
           <div id="police-options"></div>
         </fieldset>
         <p id="police-stakes">Trois bonnes réponses doublent les gains. Une erreur, et c’est la garde à vue.</p>
+      </div>
+    </dialog>
+
+    <dialog id="sidegame" aria-labelledby="side-title">
+      <div class="side-scene" aria-hidden="true"></div>
+      <div class="side-copy">
+        <h2 id="side-title"></h2>
+        <p id="side-instructions"></p>
+        <div id="side-play"></div>
+        <p id="side-feedback" role="status" hidden></p>
+        <button id="side-continue" class="primary" type="button" hidden><span>REPRENDRE LE VOL</span><span class="arrow" aria-hidden="true">→</span></button>
       </div>
     </dialog>
 

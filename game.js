@@ -7,10 +7,15 @@ const LEVELS = {
   hard: { label: "Difficile", speed: 1.17, gap: -23, moving: 6 }
 };
 const POLICE_QUESTIONS = [
-  ["Le chien aboie devant la glacière qui sent la marée. Qu’est-ce qu’il a trouvé ?", ["Un ticket de caisse", "Le poisson de Dodik", "Un rond-point démontable"], 1],
-  ["Le labo est formel : la poudre blanche, c’est de la farine. Quel est le mobile ?", ["Une tentative de béchamel", "Un excès de vitesse", "Le vol d’un pédalo"], 0],
-  ["Vous avez dit « j’ai pris de la vitesse ». Avec quoi, exactement ?", ["Un sachet de basilic", "Deux cafés serrés", "La Peugeot 206"], 2]
+  ["Bab vous écrit « passe à la maiz en fumer un stuv ». Dans le PV, on traduit « stuv » comment ?", ["Une bougie parfumée", "Un joint de weed", "Un abonnement à la pêche"], 1],
+  ["Une barrette dans la boîte à gants. Analyse du labo : 70 % cacao. On saisit quoi ?", ["Le chocolat du goûter", "Une plantation clandestine", "La boîte de vitesses"], 0],
+  ["Deuxième joint dans la 206. Le mécano dit qu’il est entre le bloc moteur et la culasse. C’est lequel ?", ["Le joint du frigo", "Le joint de carrelage", "Le joint de culasse"], 2]
 ];
+const SIDE_GAMES = {
+  fishing: { title: "Pêche avec Thev", instruction: "10 lignes à carpe. Une touche. Ferre quand le bouchon entre dans la zone verte.", prize: 700 },
+  order: { title: "Le dernier bon", instruction: "Mémorise la commande, puis retape les trois plats dans l’ordre.", prize: 600 }
+};
+const MENU_ITEMS = ["Frites", "Soupe", "Tarte", "Café"];
 const GOD_SECONDS = 6;
 const TURBO_SECONDS = 8;
 const TURBO_SPEED = 1.52;
@@ -137,6 +142,10 @@ let best = readRecord();
 let challengeDay = "";
 let levelId = "normal";
 let policeBonus = 0;
+let sideBonus = 0;
+let sideGame;
+const sideDialog = byId("sidegame");
+const sidePlay = byId("side-play");
 let detained = false;
 let policeQuestion;
 let policeRound = 0;
@@ -156,6 +165,7 @@ let deflection;
 let godUntil = 0;
 let turboUntil = 0;
 const brief = byId("brief");
+byId("brief-credit").textContent = "+" + amount(MONTHLY_SALARY);
 let briefSeen = false;
 let briefDaily = false;
 const carArt = new Image();
@@ -199,7 +209,7 @@ byId("stamps").addEventListener("click", () => {
   stampBook.showModal();
 });
 
-function earnings() { return score * MONTHLY_SALARY + precision * PRECISION_BONUS + policeBonus; }
+function earnings() { return score * MONTHLY_SALARY + precision * PRECISION_BONUS + policeBonus + sideBonus; }
 
 function rankKey(level) { return "flappy-dodik-ranking-" + level; }
 
@@ -375,7 +385,7 @@ function showScore() {
 }
 
 function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDay)) {
-  if (mode === "playing" || mode === "crash" || mode === "police" || !layoutReady) return;
+  if (mode === "playing" || mode === "crash" || mode === "police" || mode === "sidegame" || !layoutReady) return;
   if (!sprite.naturalWidth) {
     sprite.addEventListener("load", () => play(daily), { once: true });
     return;
@@ -383,14 +393,15 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
   if (!game.hasAttribute("data-assets-ready")) {
     for (let frame = 1; frame <= 3; frame++) {
       const preload = new Image();
-      preload.src = `assets/arbresle-${frame}.webp`;
+      preload.src = `assets/arbresle-${frame}.webp?v=2`;
     }
   }
   game.setAttribute("data-assets-ready", "");
   challengeDay = daily ? linkedDay || today() : "";
   if (mode === "home") levelId = game.querySelector("input[name=level]:checked").value;
   recordKey = STORAGE_KEY + (challengeDay ? "-" + challengeDay : "") + (levelId === "normal" ? "" : "-" + levelId);
-  policeBonus = 0;
+  policeBonus = sideBonus = 0;
+  sideGame = null;
   detained = false;
   runRanked = false;
   best = readRecord();
@@ -398,7 +409,7 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
   offerRandom = daily ? seededRandom(seed) : Math.random;
   drawOffer = daily ? makeOfferDrawer(seededRandom(seed ^ 0x9e3779b9)) : freeOffers;
   spawned = 0;
-  firstItem = Math.floor(offerRandom() * 3);
+  firstItem = Math.floor(offerRandom() * 5);
   shield = false;
   deflection = undefined;
   godUntil = turboUntil = 0;
@@ -438,7 +449,7 @@ function flap() {
 }
 
 game.addEventListener("pointerdown", event => {
-  if (brief.open || stampBook.open || ranking.open || police.open || !event.isPrimary || event.button !== 0 || event.target.closest("button, label, input, select, a")) return;
+  if (brief.open || stampBook.open || ranking.open || police.open || sideDialog.open || !event.isPrimary || event.button !== 0 || event.target.closest("button, label, input, select, a")) return;
   if (mode === "home" || mode === "playing") {
     event.preventDefault();
     flap();
@@ -456,7 +467,7 @@ if (linkedDay) {
   byId("daily").textContent = "Partie libre";
 }
 window.addEventListener("keydown", event => {
-  if (brief.open || stampBook.open || ranking.open || police.open || (event.code !== "Space" && event.code !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (brief.open || stampBook.open || ranking.open || police.open || sideDialog.open || (event.code !== "Space" && event.code !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.code === "Space" && (event.target === sound || (mode !== "playing" && event.target instanceof HTMLButtonElement))) return;
   event.preventDefault();
   if (!event.repeat) flap();
@@ -488,7 +499,7 @@ function notice(message, credit = "", alert = false, sender = "") {
 
 function canNotify() {
   if (!toast.hidden || elapsed < nextNoticeAt || elapsed < godUntil || elapsed < turboUntil || pickupRemaining) return false;
-  return !obstacles.some(obstacle => (obstacle.car || obstacle.bonus || obstacle.token || obstacle.police)
+  return !obstacles.some(obstacle => (obstacle.car || obstacle.bonus || obstacle.token || obstacle.police || obstacle.sidegame)
     && obstacle.x + 50 >= playerX() - 15 && obstacle.x + 50 < playerX() + 230);
 }
 
@@ -564,9 +575,15 @@ function setObstacleCenter(obstacle, low, high) {
 
 function spawn(speed, difficulty) {
   const number = spawned + 1;
-  const itemIndex = number === 3 ? 0 : number >= 18 && (number - 18) % 7 === 0
-    ? 1 + (number - 18) / 7 : -1;
-  const item = number === 11 ? "police" : itemIndex < 0 ? "" : ["fish", "car", "token"][(firstItem + itemIndex) % 3];
+  const first = ["fish", "car", "token", "fishing", "order"][firstItem];
+  let item = "";
+  if (number === 3) item = first;
+  else if (number === 11) item = "police";
+  else if (number === 18) item = first === "fishing" ? "order" : "fishing";
+  else if (number === 25) item = first === "fishing" ? "fishing" : "order";
+  else if (number >= 32 && (number - 32) % 7 === 0) {
+    item = ["fish", "car", "token"][(firstItem + (number - 32) / 7) % 3];
+  }
   const audit = spawned >= 6 && spawned < 9 ? spawned - 5 : 0;
   const level = LEVELS[levelId];
   const moving = !item && spawned >= level.moving && (spawned % 2 === level.moving % 2 || spawned >= level.moving + 6);
@@ -587,7 +604,7 @@ function spawn(speed, difficulty) {
   const obstacle = {
     x: viewWidth + 10, baseCenter: opening, center: opening, gap, variant, passed: false,
     bornAt: elapsed, motion: motionRange, direction: spawned % 4 < 2 ? 1 : -1,
-    bonus: item === "fish", token: item === "token", car: item === "car", police: item === "police", deflected: false, clearance: Infinity, audit
+    bonus: item === "fish", token: item === "token", car: item === "car", police: item === "police", sidegame: SIDE_GAMES[item] ? item : "", deflected: false, clearance: Infinity, audit
   };
   if (obstacle.motion) setObstacleCenter(obstacle, ceiling, floor);
   spawned++;
@@ -758,6 +775,12 @@ function update(dt) {
     const top = obstacle.center - obstacle.gap / 2;
     const bottom = obstacle.center + obstacle.gap / 2;
     const tokenY = obstacle.center + (obstacle.bonus ? -48 : 0);
+    if (obstacle.sidegame && Math.hypot(x - (obstacle.x + 50), player.y - obstacle.center) < 39) {
+      const kind = obstacle.sidegame;
+      obstacle.sidegame = "";
+      startSideGame(kind);
+      return;
+    }
     if (obstacle.police && Math.hypot(x - (obstacle.x + 50), player.y - obstacle.center) < 39) {
       obstacle.police = false;
       startInterrogation();
@@ -900,6 +923,111 @@ function answerInterrogation(index) {
 }
 
 police.addEventListener("cancel", event => event.preventDefault());
+
+function sideButton(text, action) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = text;
+  button.addEventListener("click", action);
+  return button;
+}
+
+function endSideGame(won) {
+  if (!sideGame || sideGame.done) return;
+  sideGame.done = true;
+  const prize = SIDE_GAMES[sideGame.kind].prize;
+  if (won) {
+    sideBonus += prize;
+    updateRecord();
+    tune([[650, 0, .13, .08], [880, .1, .2, .08]]);
+  }
+  sidePlay.replaceChildren();
+  const feedback = byId("side-feedback");
+  feedback.textContent = won ? "Réussi · +" + amount(prize)
+    : sideGame.kind === "fishing" ? "Elle a filé avec l’appât." : "Le chef a renvoyé le bon.";
+  feedback.hidden = false;
+  byId("side-continue").hidden = false;
+  byId("side-continue").focus({preventScroll: true});
+}
+
+function showFishing() {
+  const track = document.createElement("div");
+  track.className = "fish-track";
+  track.setAttribute("aria-hidden", "true");
+  const marker = document.createElement("i");
+  track.append(marker);
+  let progress = 0;
+  let previousFrame;
+  const turn = sideGame;
+  const tick = now => {
+    if (turn !== sideGame || turn.done || !sideDialog.open) return;
+    const delta = previousFrame === undefined ? 0 : Math.min(60, now - previousFrame);
+    previousFrame = now;
+    progress = (progress + delta / 1550) % 2;
+    const position = progress > 1 ? 2 - progress : progress;
+    turn.position = position;
+    marker.style.left = `${position * 100}%`;
+    requestAnimationFrame(tick);
+  };
+  sidePlay.append(track, sideButton("Ferrer", () => endSideGame(turn.position >= .48 && turn.position <= .73)));
+  requestAnimationFrame(tick);
+}
+
+function showOrder() {
+  const turn = sideGame;
+  // Own deterministic draw so side games cannot change the daily flight route.
+  const random = challengeDay ? seededRandom(Number(challengeDay.replaceAll("-", "")) ^ 0x93d37) : Math.random;
+  const choices = [...MENU_ITEMS];
+  const order = Array.from({length: 3}, () => choices.splice(Math.floor(random() * choices.length), 1)[0]);
+  const ticket = document.createElement("p");
+  ticket.className = "side-ticket";
+  ticket.textContent = order.join(" → ");
+  sidePlay.append(ticket, sideButton("J’ai mémorisé", () => {
+    let count = 0;
+    const log = document.createElement("p");
+    log.className = "side-ticket";
+    log.textContent = "Commande · 0/3";
+    const options = MENU_ITEMS.map(item => sideButton(item, () => {
+      if (turn.done) return;
+      if (item !== order[count++]) endSideGame(false);
+      else if (count === order.length) endSideGame(true);
+      else log.textContent = "Commande · " + count + "/3";
+    }));
+    sidePlay.replaceChildren(log, ...options);
+    options[0].focus({preventScroll: true});
+  }));
+}
+
+function startSideGame(kind) {
+  sideGame = {kind, done: false, position: 0};
+  nextNoticeAt = Math.max(nextNoticeAt, elapsed + 6);
+  toast.hidden = true;
+  setMode("sidegame");
+  updateGodStatus();
+  draw();
+  sideDialog.dataset.kind = kind;
+  byId("side-title").textContent = SIDE_GAMES[kind].title;
+  byId("side-instructions").textContent = SIDE_GAMES[kind].instruction;
+  byId("side-feedback").hidden = byId("side-continue").hidden = true;
+  sidePlay.replaceChildren();
+  sideDialog.showModal();
+  if (kind === "fishing") showFishing();
+  else showOrder();
+  sidePlay.querySelector("button").focus({preventScroll: true});
+}
+
+byId("side-continue").addEventListener("click", () => {
+  if (!sideGame?.done) return;
+  sideDialog.close();
+  sideGame = null;
+  setMode("playing");
+  updateGodStatus();
+  accumulator = 0;
+  previous = 0;
+  showScore();
+});
+sideDialog.addEventListener("cancel", event => event.preventDefault());
+
 
 function edgeClearance(x, y, radius, left, right, top, bottom) {
   const dx = x - clamp(x, left, right);
@@ -1128,6 +1256,27 @@ function draw() {
     if (!obstacle.smashed) {
       drawOfficeObject(ctx, obstacle.x, top, ceiling, true, obstacle.variant);
       drawOfficeObject(ctx, obstacle.x, bottom, floor, false, obstacle.variant);
+    }
+    if (obstacle.sidegame) {
+      const px = Math.round(obstacle.x + 50);
+      const py = Math.round(obstacle.center);
+      const fishing = obstacle.sidegame === "fishing";
+      const color = fishing ? "#96efe4" : "#ffd59b";
+      drawItemBrackets(px, py, color);
+      if (fishing) drawFish(px, py);
+      else {
+        ctx.fillStyle = "#fff1d2";
+        ctx.fillRect(px - 15, py - 17, 30, 34);
+        ctx.fillStyle = "#aa4b35";
+        for (let i = 0; i < 3; i++) ctx.fillRect(px - 9, py - 8 + i * 7, 18 - i * 3, 2);
+      }
+      ctx.fillStyle = "#132929";
+      ctx.fillRect(px - 43, py + 24, 86, 17);
+      ctx.fillStyle = color;
+      ctx.font = "800 10px system-ui";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(fishing ? "PÊCHE" : "COMMANDE", px, py + 32);
     }
     if (obstacle.police) {
       const px = Math.round(obstacle.x + 50);

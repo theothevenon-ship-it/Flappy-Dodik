@@ -610,13 +610,13 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   position: absolute;
   inset: 0;
   background-color: #1d3145;
-  background-image: url("assets/arbresle-1.webp");
+  background-image: url("assets/arbresle-1.webp?v=2");
   background-position: center 51%;
   background-size: cover;
   image-rendering: pixelated;
 }
-.police-frame:nth-child(2) { background-image: url("assets/arbresle-2.webp"); }
-.police-frame:nth-child(3) { background-image: url("assets/arbresle-3.webp"); }
+.police-frame:nth-child(2) { background-image: url("assets/arbresle-2.webp?v=2"); }
+.police-frame:nth-child(3) { background-image: url("assets/arbresle-3.webp?v=2"); }
 #police[open] .police-frame:nth-child(2) { animation: reveal-frame .16s .34s ease-out both; }
 #police[open] .police-frame:nth-child(3) { animation: reveal-frame .19s .82s ease-out both; }
 @keyframes reveal-frame { from { opacity: 0; } to { opacity: 1; } }
@@ -700,3 +700,87 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
 .difficulty input:checked + .level-face i { opacity: 1; width: 23px; }
 .difficulty input:focus-visible + .level-face { outline: 2px solid #fff3d4; outline-offset: -4px; }
 #police-progress { float: right; color: #fff0bd; }
+
+#brief { border-color: #eabe79; }
+.brief-scene {
+  min-height: 124px;
+  padding: 18px 16px 14px;
+  align-items: end;
+  background-position: center 39%;
+  background-size: cover;
+}
+.brief-scene img { width: clamp(89px, 30vw, 122px); }
+#brief-title { font-size: clamp(1.7rem, 8.6vw, 2.85rem); line-height: .96; }
+.brief-transfer {
+  display: grid;
+  gap: 2px;
+  margin: 11px 0 12px;
+  padding: 8px 11px;
+  border: 1px solid #6c9e78;
+  background: #19382e;
+  color: #d3efba;
+  font: 700 .77rem/1.2 var(--mono);
+  text-transform: uppercase;
+}
+.brief-transfer strong { font: 700 clamp(1.8rem, 9vw, 2.6rem)/1 var(--pixel); color: #ddfca8; }
+#brief .brief-last { margin: 10px 0 13px; }
+#sidegame {
+  width: min(358px, calc(100% - 28px));
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: 0;
+  border: 1px solid #80a299;
+  border-radius: 6px;
+  background: #142c2b;
+  color: #fff1d2;
+}
+#sidegame::backdrop { background: #071819e8; }
+.side-scene {
+  height: clamp(44px, 12dvh, 85px);
+  border-bottom: 1px solid #849672;
+  background: url("assets/kitchen.webp?v=2") center 51% / cover;
+}
+#sidegame[data-kind="fishing"] .side-scene {
+  background: url("assets/lac.webp") center / cover;
+}
+.side-copy { padding: 14px 15px 15px; }
+#side-title { margin: 0 0 8px; color: #ffdd9b; font: 700 1.65rem/1.1 var(--pixel); }
+#side-instructions { margin: 0 0 12px; font-size: .92rem; }
+#side-play { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+#side-play button {
+  min-height: 44px;
+  padding: 6px 9px;
+  color: #fff1d2;
+  background: #254641;
+  border: 1px solid #799d91;
+  border-radius: 2px;
+  font-size: .85rem;
+  font-weight: 700;
+}
+#side-play > :only-child, .side-ticket, .fish-track, .fish-track + button { grid-column: 1 / -1; }
+.side-ticket {
+  margin: 0;
+  padding: 8px;
+  border: 1px dashed #c3a97b;
+  color: #ffdfa0;
+  background: #213832;
+  font: 700 .94rem/1.2 var(--mono);
+}
+.fish-track {
+  position: relative;
+  height: 24px;
+  margin: 4px 6px;
+  border: 1px solid #8bd1cc;
+  background: linear-gradient(90deg, #213e4e 0 48%, #9ee1a0 48% 73%, #213e4e 73% 100%);
+}
+.fish-track i {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  width: 7px;
+  height: 18px;
+  margin-left: -3px;
+  border: 1px solid #6c5936;
+  background: #ffd393;
+}
+#side-feedback { margin: 10px 0 12px; color: #d3efba; font-weight: 700; }
