@@ -300,3 +300,34 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   color: #b6cbe2;
   font-weight: 500;
 }
+#message-photo {
+  grid-column: 2;
+  display: block;
+  width: 100%;
+  height: clamp(56px, 11dvh, 108px);
+  object-fit: cover;
+  object-position: center 38%;
+  border-radius: 6px;
+}
+#god-status {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  color: #e8c1ff;
+}
+[data-god="true"] #shield-status { visibility: hidden; }
+#storm {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  border-inline: 5px solid #ac75ff;
+  background: linear-gradient(90deg, #9652ec36 0 8px, #6a52ec1c 8px 18px, transparent 18px calc(100% - 18px), #638de824 calc(100% - 18px) calc(100% - 8px), #7d64ee45 calc(100% - 8px));
+  animation: storm-pulse 1.1s ease-in-out infinite alternate;
+}
+[data-god="true"] #pilot { filter: drop-shadow(0 0 7px #c389ff) drop-shadow(0 0 3px #8cf6ff); }
+[data-god="true"]::before { border-bottom-color: #b49bff; }
+@keyframes storm-pulse {
+  from { opacity: .48; }
+  to { opacity: 1; }
+}

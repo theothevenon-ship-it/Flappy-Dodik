@@ -61,17 +61,11 @@ const artScale = 2;
 
 function drawOfficeObject(ctx, x, edge, limit, top, variant) {
   const available = Math.abs(edge - limit);
-  const titleHeight = variant.rows.length * 17 + 10;
-  const detailBreak = variant.detail.length > 12 ? variant.detail.lastIndexOf(" ", 12) : -1;
-  const details = detailBreak > 0
-    ? [variant.detail.slice(0, detailBreak), variant.detail.slice(detailBreak + 1)]
-    : [variant.detail];
-  const showTitle = available >= titleHeight + 9;
-  const showDetails = available >= titleHeight + details.length * 14 + 14;
-  const key = JSON.stringify([variant.rows, showDetails ? details : [], variant.type, top, showTitle]);
+  const showTitle = available >= variant.rows.length * 19 + 21;
+  const key = JSON.stringify([variant.rows, variant.type, top, showTitle]);
   if (!officeArt.has(key)) {
     if (officeArt.size >= 12) officeArt.delete(officeArt.keys().next().value);
-    officeArt.set(key, paintOfficeObject(top, variant, capLength, showTitle, showDetails ? details : []));
+    officeArt.set(key, paintOfficeObject(top, variant, capLength, showTitle));
   }
   const art = officeArt.get(key);
   const left = Math.round(x) - artPadding;
@@ -85,7 +79,7 @@ function drawOfficeObject(ctx, x, edge, limit, top, variant) {
   ctx.drawImage(art, left, start - artPadding, artWidth, capLength + artPadding * 2);
 }
 
-function paintOfficeObject(top, { rows, type }, length, showTitle, details) {
+function paintOfficeObject(top, { rows, type }, length, showTitle) {
   const surface = document.createElement("canvas");
   surface.width = artWidth * artScale;
   surface.height = (length + artPadding * 2) * artScale;
@@ -169,8 +163,7 @@ function paintOfficeObject(top, { rows, type }, length, showTitle, details) {
     label = "#dfecfa";
   }
 
-  const titleHeight = rows.length * 17 + 10;
-  const labelHeight = titleHeight + (details.length ? details.length * 14 + 5 : 0);
+  const labelHeight = rows.length * 19 + 12;
   const artDepth = showTitle ? labelHeight + 12 : 9;
   const [main, accent, pixels] = JOB_ART[JOBS.indexOf(rows)] ?? JOB_ART[0];
   panel(23, artDepth, 54, 53, "#1c2a26");
@@ -188,16 +181,13 @@ function paintOfficeObject(top, { rows, type }, length, showTitle, details) {
     g.textAlign = "center";
     g.textBaseline = "middle";
     rows.forEach((row, i) => {
-      g.font = "800 14px system-ui";
-      if (g.measureText(row).width > 82) g.font = "800 13px system-ui";
-      g.fillText(row, 50, labelTop + 14 + i * 17);
+      for (let size = 17; size >= 12; size--) {
+        g.font = `900 ${size}px system-ui`;
+        if (g.measureText(row).width <= 84) break;
+      }
+      g.fillText(row, 50, labelTop + 15 + i * 19, 84);
     });
-    if (details.length) {
-      block(13, labelTop + titleHeight, 74, 1, rim);
-      g.fillStyle = ink;
-      g.font = "700 12px system-ui";
-      details.forEach((row, i) => g.fillText(row, 50, labelTop + titleHeight + 11 + i * 14));
-    }
+
   }
 
   // The bright edge remains the boundary of the collision opening.

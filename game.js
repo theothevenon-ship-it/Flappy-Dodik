@@ -1,11 +1,12 @@
 "use strict";
 
 const MONTHLY_SALARY = 1400;
+const GOD_SECONDS = 6;
 const PRECISION_BONUS = 100;
 const STAMPS = {
   six: ["Six mois sans réponse", "Éviter six offres dans la même partie."],
   fish: ["Sauvé par la poiscaille", "Laisser le poisson gober un contrat."],
-  audit: ["Contrôle classé sans suite", "Franchir les trois offres du contrôle RH."],
+  audit: ["Contrôle classé sans suite", "Franchir les trois offres du contrôle du chef."],
   close: ["À une nageoire près", "Toucher une prime de justesse."]
 };
 const GRAVITY = 960;
@@ -18,7 +19,7 @@ const UPDATES = [
   "Aucun mail depuis 23 jours", "Le mandataire existe toujours", "Situation inchangée",
   "Dossier toujours en cours", "Le groupe du resto est encore actif", "Le planning est toujours vide"
 ];
-const ALERTS = ["Quelqu’un a consulté ton LinkedIn", "Ton CV a été transmis", "Un restaurateur veut te parler", "Appel manqué — RH", "Entretien demain 9 h"];
+const ALERTS = ["Quelqu’un a consulté ton LinkedIn", "Ton CV a été transmis", "Un restaurateur veut te parler", "Appel manqué — le chef", "Entretien demain 9 h"];
 const MESSAGES = [
   ["Carla", "C’est qui cette meuf ?"],
   ["Bab", "passe à la maiz en fumer un stuv"],
@@ -101,6 +102,11 @@ let spawned = 0;
 let bonusAt = 0;
 let shield = false;
 let deflection;
+let godUntil = 0;
+const godStatus = byId("god-status");
+const storm = byId("storm");
+const photo = byId("message-photo");
+const FORTNITE_NOTICES = ["Le bus de combat dépose Dodik", "La tempête attendra", "Top 1 du service"];
 let hiredFor;
 let precision = 0;
 let auditCleared = 0;
@@ -279,6 +285,8 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
   bonusAt = 4 + Math.floor(offerRandom() * 5);
   shield = false;
   deflection = undefined;
+  godUntil = 0;
+  updateGodStatus();
   hiredFor = undefined;
   precision = 0;
   auditCleared = 0;
@@ -346,11 +354,12 @@ function notice(message, credit = "", alert = false, sender = "") {
   const avatar = byId("message-avatar");
   avatar.hidden = !sender;
   avatar.textContent = sender.slice(0, 1);
+  photo.hidden = sender !== "Carla";
   toast.dataset.urgent = false;
   toast.dataset.message = Boolean(sender);
   toast.dataset.alert = alert;
   toast.hidden = false;
-  toastUntil = elapsed + (sender ? 4.1 : 1.65);
+  toastUntil = elapsed + (sender === "Carla" ? 5 : sender ? 4.1 : 1.65);
 }
 
 function updateNextOffer() {
@@ -359,7 +368,7 @@ function updateNextOffer() {
   byId("next-role").textContent = next ? next.rows.join(" ") : "Aucune offre";
   byId("next-detail").textContent = next?.detail ?? "";
   const audit = obstacle?.audit;
-  game.querySelector(".offer-heading").textContent = audit ? `Contrôle RH · ${audit}/3` : "À éviter";
+  game.querySelector(".offer-heading").textContent = audit ? `Contrôle du chef · ${audit}/3` : "À éviter";
 }
 
 function cleared(obstacle) {
@@ -402,7 +411,7 @@ function spawn(speed, difficulty) {
   const audit = spawned >= 6 && spawned < 9 ? spawned - 5 : 0;
   const gap = Math.min(218 - 63 * difficulty - (audit ? 14 : 0), floor - ceiling - 45);
   if (spawned === 5) {
-    notice("On arrive. Trois offres à examiner.", "", false, "RH");
+    notice("Passe me voir. J’ai trois postes pour toi.", "", false, "Le chef");
     toast.dataset.urgent = true;
   }
   const swing = 70 + 27 * difficulty;
@@ -413,15 +422,49 @@ function spawn(speed, difficulty) {
   rareLast = late;
   obstacles.push({
     x: viewWidth + 10, center: opening, gap, variant, passed: false,
-    bonus: ++spawned === bonusAt, deflected: false, clearance: Infinity, audit
+    bonus: ++spawned === bonusAt, token: spawned % 8 === 3, deflected: false, clearance: Infinity, audit
   });
   updateNextOffer();
   // Distance sets the spacing even as the horizontal speed increases.
   spawnIn = (292 - difficulty * 44) / speed;
 }
 
+function updateGodStatus() {
+  const active = elapsed < godUntil;
+  godStatus.hidden = !active;
+  storm.hidden = !active;
+  game.dataset.god = active;
+  if (!active) godUntil = 0;
+  if (active) {
+    const label = `GOD MODE · ${Math.ceil(godUntil - elapsed)} s`;
+    if (godStatus.textContent !== label) godStatus.textContent = label;
+  }
+}
+
+function collectToken() {
+  godUntil = elapsed + GOD_SECONDS;
+  updateGodStatus();
+  notice("Fortnite · God Mode", pick(FORTNITE_NOTICES));
+  toast.dataset.urgent = true;
+  toastUntil = elapsed + 2.8;
+  tune([[440, 0, .17, .08], [660, .1, .2, .08], [880, .22, .3, .09]]);
+  burst(playerX(), player.y, 26);
+}
+
+function burst(x, y, count) {
+  if (motion.matches) return;
+  for (let i = 0; i < count; i++) {
+    const angle = i * Math.PI * 2 / count;
+    const speed = 80 + Math.random() * 110;
+    particles.push({x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      life: .35 + Math.random() * .28, color: ["#ffe672", "#83e9ff", "#d9a1ff"][i % 3]});
+  }
+}
+
 function crash(offer) {
   hiredFor = offer;
+  godUntil = 0;
+  updateGodStatus();
   setMode("crash");
   toast.hidden = true;
   flash = 1;
@@ -430,7 +473,7 @@ function crash(offer) {
 }
 
 function hiringReason() {
-  if (!hiredFor) return "Atterrissage au bureau des RH.";
+  if (!hiredFor) return "Atterrissage devant le chef.";
   const title = hiredFor.rows.join(" ").toLocaleLowerCase("fr");
   return `Embauché comme ${title} · ${hiredFor.detail}`;
 }
@@ -467,7 +510,8 @@ function update(dt) {
   }
 
   const difficulty = 1 - Math.exp(-score / 15);
-  const speed = 146 + difficulty * 91;
+  const speed = 128 + difficulty * 85;
+  if (godUntil || !godStatus.hidden) updateGodStatus();
   glide += speed * dt;
   spawnIn -= dt;
   if (spawnIn <= 0) {
@@ -480,8 +524,12 @@ function update(dt) {
   player.angle += (clamp(player.v / 660, -.39, .87) - player.angle) * Math.min(1, dt * 14);
 
   if (player.y - 17 < ceiling || player.y + 18 > floor) {
-    crash();
-    return;
+    if (elapsed >= godUntil) {
+      crash();
+      return;
+    }
+    player.y = clamp(player.y, ceiling + 18, floor - 18);
+    player.v = 0;
   }
 
   const x = playerX();
@@ -497,6 +545,11 @@ function update(dt) {
     const right = obstacle.x + obstacleWidth - 2;
     const top = obstacle.center - obstacle.gap / 2;
     const bottom = obstacle.center + obstacle.gap / 2;
+    const tokenY = obstacle.center + (obstacle.bonus ? -48 : 0);
+    if (obstacle.token && Math.hypot(x - (obstacle.x + 50), player.y - tokenY) < 36) {
+      obstacle.token = false;
+      collectToken();
+    }
     if (obstacle.bonus && Math.hypot(x - (obstacle.x + 50), player.y - obstacle.center) < 33) {
       obstacle.bonus = false;
       shield = true;
@@ -510,7 +563,12 @@ function update(dt) {
       edgeClearance(fishX + 18 * cos, fishY + 18 * sin, 9, left, right, top, bottom)
     );
     obstacle.clearance = Math.min(obstacle.clearance, clearance);
-    if (!obstacle.deflected && clearance < 0) {
+    if (!obstacle.deflected && clearance < 0 && elapsed < godUntil) {
+      obstacle.deflected = true;
+      obstacle.smashed = true;
+      burst(x + 24, player.y, 18);
+      tune([[145, 0, .13, .12], [280, .06, .16, .08]]);
+    } else if (!obstacle.deflected && clearance < 0) {
       if (!shield) {
         crash(obstacle.variant);
         return;
@@ -585,24 +643,82 @@ byId("share").addEventListener("click", async () => {
   status.hidden = false;
 });
 
+const FISH_PIXELS = [
+  ".......oo........",
+  "......oyyo.....oo",
+  "...oooyyyo....oyo",
+  "..oyyyyyyyoooooyo",
+  ".oywoyyyyyyyoyoo.",
+  "oywoyyyyyyyyyoo..",
+  "oyyyyyyyyyyyyoo..",
+  ".owwwwwwwwwoyyoo.",
+  "..oooooyoOo..oyo.",
+  "......ooyo....oo.",
+  ".......oo........"
+];
+const FISH_COLORS = { o: "#2b211b", y: "#f6bc52", w: "#fff2af", O: "#da7b29" };
+
 function drawFish(x, y, contract = false) {
-  ctx.fillStyle = "#342c21";
-  ctx.fillRect(x - 15, y - 6, 25, 12);
-  ctx.fillRect(x + 9, y - 10, 7, 20);
-  ctx.fillStyle = "#f4ce69";
-  ctx.fillRect(x - 13, y - 4, 22, 8);
-  ctx.fillRect(x + 8, y - 7, 6, 14);
-  ctx.fillStyle = "#fff2c3";
-  ctx.fillRect(x - 9, y, 14, 3);
-  ctx.fillStyle = "#342c21";
-  ctx.fillRect(x - 10, y - 3, 3, 3);
+  FISH_PIXELS.forEach((row, dy) => [...row].forEach((pixel, dx) => {
+    if (pixel === ".") return;
+    ctx.fillStyle = FISH_COLORS[pixel];
+    ctx.fillRect(x - 25 + dx * 3, y - 16 + dy * 3, 3, 3);
+  }));
   if (contract) {
     ctx.fillStyle = "#fff1d2";
-    ctx.fillRect(x - 20, y + 1, 10, 13);
+    ctx.fillRect(x - 29, y + 3, 12, 15);
     ctx.fillStyle = "#a44638";
-    ctx.fillRect(x - 18, y + 5, 6, 2);
-    ctx.fillRect(x - 18, y + 9, 6, 2);
+    ctx.fillRect(x - 27, y + 7, 8, 2);
+    ctx.fillRect(x - 27, y + 11, 6, 2);
   }
+}
+
+function drawToken(x, y, animate) {
+  const spin = animate ? Math.max(.18, Math.abs(Math.cos(elapsed * 5))) : 1;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = "#f3a5ff";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    const angle = i * Math.PI / 2 + (animate ? elapsed * 1.9 : 0);
+    ctx.strokeRect(Math.round(Math.cos(angle) * 25) - 2, Math.round(Math.sin(angle) * 25) - 2, 4, 4);
+  }
+  ctx.scale(spin, 1);
+  ctx.fillStyle = "#352363";
+  ctx.fillRect(-15, -16, 30, 32);
+  ctx.fillStyle = "#c29aff";
+  ctx.fillRect(-12, -16, 24, 32);
+  ctx.fillRect(-16, -12, 32, 24);
+  ctx.fillStyle = "#6048be";
+  ctx.fillRect(-11, -11, 22, 22);
+  ctx.fillStyle = "#ffe796";
+  ctx.fillRect(-3, -9, 6, 18);
+  ctx.fillRect(-9, -3, 18, 6);
+  ctx.fillStyle = "#fff9dd";
+  ctx.fillRect(-2, -2, 4, 4);
+  ctx.restore();
+}
+
+function drawBattleBus(age) {
+  const x = Math.round(viewWidth * (age / 2.2) - 30);
+  const y = Math.round(ceiling + 45 + Math.sin(age * 5) * 7);
+  ctx.fillStyle = "#342d69";
+  ctx.fillRect(x, y - 28, 37, 22);
+  ctx.fillStyle = "#a888f7";
+  ctx.fillRect(x + 4, y - 32, 29, 22);
+  ctx.fillStyle = "#daf1ff";
+  ctx.fillRect(x + 8, y - 30, 7, 13);
+  ctx.fillRect(x + 9, y - 9, 2, 15);
+  ctx.fillRect(x + 25, y - 9, 2, 15);
+  ctx.fillStyle = "#192f56";
+  ctx.fillRect(x - 5, y + 3, 47, 19);
+  ctx.fillStyle = "#68a9f3";
+  ctx.fillRect(x - 3, y + 6, 43, 9);
+  ctx.fillStyle = "#e2f5ff";
+  for (let window = 0; window < 4; window++) ctx.fillRect(x + window * 9, y + 7, 5, 5);
+  ctx.fillStyle = "#252039";
+  ctx.fillRect(x + 1, y + 18, 8, 8);
+  ctx.fillRect(x + 28, y + 18, 8, 8);
 }
 
 function draw() {
@@ -642,16 +758,31 @@ function draw() {
     if (obstacle.x > viewWidth + 8) continue;
     const top = Math.round(obstacle.center - obstacle.gap / 2);
     const bottom = Math.round(obstacle.center + obstacle.gap / 2);
-    drawOfficeObject(ctx, obstacle.x, top, ceiling, true, obstacle.variant);
-    drawOfficeObject(ctx, obstacle.x, bottom, floor, false, obstacle.variant);
+    if (!obstacle.smashed) {
+      drawOfficeObject(ctx, obstacle.x, top, ceiling, true, obstacle.variant);
+      drawOfficeObject(ctx, obstacle.x, bottom, floor, false, obstacle.variant);
+    }
+    if (obstacle.token) {
+      drawToken(Math.round(obstacle.x + 50), obstacle.center + (obstacle.bonus ? -48 : 0), animate);
+    }
     if (obstacle.bonus) {
       const bob = animate ? Math.round(Math.sin(elapsed * 6) * 3) : 0;
       const bonusX = Math.round(obstacle.x + 50);
       const bonusY = Math.round(obstacle.center + bob);
       ctx.strokeStyle = "#f7de8a";
       ctx.lineWidth = 2;
-      ctx.strokeRect(bonusX - 20, bonusY - 15, 41, 31);
+      ctx.strokeRect(bonusX - 28, bonusY - 19, 56, 38);
       drawFish(bonusX, bonusY);
+    }
+  }
+  if (animate && elapsed < godUntil) {
+    const age = GOD_SECONDS - (godUntil - elapsed);
+    if (age < 2.2) drawBattleBus(age);
+    for (let i = 0; i < 10; i++) {
+      const sparkX = viewWidth - (elapsed * (145 + i * 18) + i * 113) % viewWidth;
+      const sparkY = ceiling + (i * 73 + 12) % (floor - ceiling);
+      ctx.fillStyle = i % 2 ? "#b894ff88" : "#7ce6ff99";
+      ctx.fillRect(Math.round(sparkX), Math.round(sparkY), 10 + i % 3 * 5, 2);
     }
   }
   if (deflection && animate && elapsed - deflection.at < .7) {
@@ -662,9 +793,10 @@ function draw() {
   ctx.fillRect(0, ceiling, viewWidth, 2);
   ctx.fillRect(0, floor - 2, viewWidth, 2);
   for (const particle of particles) {
-    ctx.fillStyle = "#ffd282";
+    ctx.fillStyle = particle.color ?? "#ffd282";
     ctx.globalAlpha = Math.min(1, particle.life * 3);
-    ctx.fillRect(particle.x, particle.y, 3, 3);
+    const size = particle.color ? 5 : 3;
+    ctx.fillRect(particle.x, particle.y, size, size);
   }
   ctx.globalAlpha = 1;
 }

@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=7">
-  <script src="obstacles.js?v=7" defer></script>
-  <script src="game.js?v=8" defer></script>
+  <link rel="stylesheet" href="style.css?v=8">
+  <script src="obstacles.js?v=8" defer></script>
+  <script src="game.js?v=9" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -20,6 +20,7 @@
       <div class="shade"></div>
     </div>
     <canvas id="flight" aria-label="Zone de jeu" hidden></canvas>
+    <div id="storm" aria-hidden="true" hidden></div>
     <img id="pilot" src="assets/dodik.png" width="175" height="180" alt="" aria-hidden="true" hidden>
 
     <header class="top">
@@ -39,7 +40,7 @@
       <span id="duration">0 mois sans travailler</span>
     </section>
     <div class="toast" id="toast" hidden aria-hidden="true">
-      <span id="message-avatar" aria-hidden="true" hidden></span><strong id="sender" hidden></strong><span id="notice"></span><strong id="credit"></strong>
+      <span id="message-avatar" aria-hidden="true" hidden></span><strong id="sender" hidden></strong><span id="notice"></span><strong id="credit"></strong><img id="message-photo" src="assets/carla-photo.webp" loading="lazy" alt="Photo jointe par Carla, portrait d’une femme à une terrasse" hidden>
     </div>
 
     <section id="home" class="home" aria-labelledby="title">
@@ -88,7 +89,7 @@
     <footer class="bottom">
       <span id="footer-home">Évitez le retour à l’emploi.</span>
       <div id="next-offer" hidden>
-        <span class="offer-heading">À éviter</span><span id="shield-status" hidden>Poisson prêt</span>
+        <span class="offer-heading">À éviter</span><span id="shield-status" hidden>Poisson prêt</span><strong id="god-status" hidden></strong>
         <strong id="next-role"></strong>
         <span id="next-detail"></span>
       </div>
