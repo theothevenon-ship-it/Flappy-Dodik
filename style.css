@@ -784,3 +784,23 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   background: #ffd393;
 }
 #side-feedback { margin: 10px 0 12px; color: #d3efba; font-weight: 700; }
+
+#interrupt {
+  position: absolute;
+  z-index: 7;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #070e12ef;
+  pointer-events: none;
+}
+#interrupt-frame {
+  position: static;
+  display: block;
+  width: min(57vw, 29dvh, 194px);
+  height: auto;
+  aspect-ratio: 60 / 116;
+  border: 2px solid #e6d9aa;
+  box-shadow: 0 0 0 5px #171b20;
+  image-rendering: pixelated;
+}

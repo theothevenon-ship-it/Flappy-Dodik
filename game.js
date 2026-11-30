@@ -94,6 +94,12 @@ const topBar = game.querySelector(".top");
 const footer = game.querySelector(".bottom");
 const again = byId("again");
 const sound = byId("sound");
+const soundtrack = byId("soundtrack");
+soundtrack.volume = .65;
+const interrupt = byId("interrupt");
+const interruptSurface = byId("interrupt-frame").getContext("2d");
+const interruptArt = new Image();
+const INTERRUPT_SECONDS = 1.5;
 const money = byId("money");
 const toast = byId("toast");
 const eventSparks = byId("event-sparks");
@@ -136,6 +142,9 @@ let queuedStory = null;
 let crashedAt = 0;
 let rareLast = false;
 let soundEnabled = false;
+let interruptAt = Infinity;
+let interruptRemaining = 0;
+let interruptFrame = -1;
 let audioContext;
 let recordKey = STORAGE_KEY;
 let best = readRecord();
@@ -295,15 +304,25 @@ function tune(notes) {
   }
 }
 
+function syncSoundtrack() {
+  if (!soundEnabled || document.hidden || (mode !== "home" && mode !== "playing") || interruptRemaining > 0) {
+    soundtrack.pause();
+    return;
+  }
+  if (soundtrack.paused) soundtrack.play().catch(() => {});
+}
+
 sound.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  sound.setAttribute("aria-pressed", soundEnabled);
+  sound.setAttribute("aria-label", soundEnabled ? "Couper le son" : "Activer le son");
+  syncSoundtrack();
+  if (!soundEnabled) return;
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio) return;
   try {
     audioContext ??= new Audio();
-    soundEnabled = !soundEnabled;
-    sound.setAttribute("aria-pressed", soundEnabled);
-    sound.setAttribute("aria-label", soundEnabled ? "Couper le son" : "Activer le son");
-    if (soundEnabled) audioContext.resume().then(() => tune([[520, 0, .13, .08]])).catch(() => {});
+    audioContext.resume().then(() => tune([[520, 0, .13, .08]])).catch(() => {});
   } catch {}
 });
 
@@ -373,6 +392,7 @@ function setMode(value) {
   byId("footer-home").hidden = value !== "home";
   byId("next-offer").hidden = value === "home";
   if (value === "playing") updateNextOffer();
+  syncSoundtrack();
 }
 
 function showScore() {
@@ -414,6 +434,12 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
   deflection = undefined;
   godUntil = turboUntil = 0;
   pickupRemaining = 0;
+  interruptRemaining = 0;
+  interrupt.hidden = true;
+  interruptAt = !challengeDay && Math.random() < .32 ? 10 + Math.random() * 15 : Infinity;
+  if (Number.isFinite(interruptAt) && !interruptArt.hasAttribute("src")) {
+    interruptArt.src = "assets/interrupt.webp";
+  }
   pickup.hidden = true;
   updateGodStatus();
   hiredFor = undefined;
@@ -439,7 +465,7 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
 }
 
 function flap() {
-  if (pickupRemaining > 0) return;
+  if (pickupRemaining > 0 || interruptRemaining > 0) return;
   if (mode !== "playing") {
     launch(mode === "home" ? Boolean(linkedDay) : Boolean(challengeDay));
     return;
@@ -719,7 +745,7 @@ function finish() {
 }
 
 function update(dt) {
-  if (pickupRemaining > 0) return;
+  if (pickupRemaining > 0 || interruptRemaining > 0) return;
   if (mode !== "playing" && mode !== "crash") return;
   elapsed += dt;
   player.kick = Math.max(0, player.kick - dt * 7);
@@ -839,6 +865,10 @@ function update(dt) {
 
   if (elapsed > toastUntil && !toast.hidden) toast.hidden = true;
   if (queuedStory && elapsed >= queuedStory.expires) queuedStory = null;
+  if (!queuedStory && score >= 2 && elapsed >= interruptAt && interruptArt.naturalWidth && canNotify()) {
+    startInterrupt();
+    return;
+  }
   if (queuedStory && canNotify()) {
     notice(...queuedStory.args);
     queuedStory = null;
@@ -1362,6 +1392,25 @@ function draw() {
   ctx.globalAlpha = 1;
 }
 
+function showInterruptFrame() {
+  const age = INTERRUPT_SECONDS - interruptRemaining;
+  const frame = motion.matches ? 5 : Math.min(15, Math.floor(age * 12));
+  if (frame === interruptFrame) return;
+  interruptFrame = frame;
+  interruptSurface.drawImage(interruptArt, (frame % 8) * 60, Math.floor(frame / 8) * 116,
+    60, 116, 0, 0, 60, 116);
+}
+
+function startInterrupt() {
+  interruptAt = Infinity;
+  interruptRemaining = INTERRUPT_SECONDS;
+  interruptFrame = -1;
+  nextNoticeAt = Math.max(nextNoticeAt, elapsed + 5);
+  showInterruptFrame();
+  interrupt.hidden = false;
+  syncSoundtrack();
+}
+
 function loop(now) {
   requestAnimationFrame(loop);
   const frameTime = previous && !layoutDirty ? (now - previous) / 1000 : 0;
@@ -1373,6 +1422,15 @@ function loop(now) {
     resize();
   }
   if (!layoutReady || surfaceLost || document.hidden) return;
+  if (interruptRemaining > 0) {
+    interruptRemaining = Math.max(0, interruptRemaining - frameTime);
+    if (interruptRemaining) showInterruptFrame();
+    else {
+      interrupt.hidden = true;
+      syncSoundtrack();
+    }
+    return;
+  }
   if (pickupRemaining > 0) {
     pickupRemaining = Math.max(0, pickupRemaining - frameTime);
     if (!pickupRemaining) pickup.hidden = true;
@@ -1384,7 +1442,7 @@ function loop(now) {
     while (accumulator >= STEP) {
       accumulator -= STEP;
       update(STEP);
-      if (pickupRemaining > 0) {
+      if (pickupRemaining > 0 || interruptRemaining > 0) {
         accumulator = 0;
         break;
       }
@@ -1410,6 +1468,7 @@ canvas.addEventListener("contextrestored", () => {
 document.addEventListener("visibilitychange", () => {
   previous = 0;
   accumulator = 0;
+  syncSoundtrack();
   invalidateLayout();
 });
 resize();

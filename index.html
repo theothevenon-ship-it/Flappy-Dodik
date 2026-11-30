@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
   <script src="obstacles.js?v=11" defer></script>
-  <script src="game.js?v=17" defer></script>
+  <script src="game.js?v=18" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -52,6 +52,11 @@
         <span class="pickup-timer" aria-hidden="true"></span>
       </div>
     </div>
+
+    <div id="interrupt" hidden aria-hidden="true">
+      <canvas id="interrupt-frame" width="60" height="116"></canvas>
+    </div>
+    <audio id="soundtrack" src="assets/arcade-loop.mp3" preload="none" loop></audio>
 
     <section id="home" class="home" aria-labelledby="title">
       <div class="intro">
