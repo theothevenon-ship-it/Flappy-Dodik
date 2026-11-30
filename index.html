@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css">
-  <script src="obstacles.js" defer></script>
-  <script src="game.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script src="obstacles.js?v=2" defer></script>
+  <script src="game.js?v=2" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -20,6 +20,7 @@
       <div class="shade"></div>
     </div>
     <canvas id="flight" aria-label="Zone de jeu"></canvas>
+    <img id="pilot" src="assets/dodik.png" width="175" height="180" alt="" aria-hidden="true" hidden>
 
     <header class="top">
       <span class="status"><i></i><span id="phase">Restaurant fermé</span></span>

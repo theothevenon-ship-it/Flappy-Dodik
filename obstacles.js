@@ -23,22 +23,30 @@ const CONTACTS = [
 const obstacleWidth = 100;
 const officeArt = new Map();
 
-function drawOfficeObject(ctx, x, edge, top, variant, length) {
-  const key = variant[0] + top + length;
-  if (!officeArt.has(key)) {
-    if (officeArt.size >= 64) officeArt.delete(officeArt.keys().next().value);
-    officeArt.set(key, paintOfficeObject(top, variant, length));
+const capLength = 174;
+const artPadding = 7;
+const artWidth = obstacleWidth + artPadding * 2;
+
+function drawOfficeObject(ctx, x, edge, limit, top, variant) {
+  const key = variant[0] + top;
+  if (!officeArt.has(key)) officeArt.set(key, paintOfficeObject(top, variant, capLength));
+  const art = officeArt.get(key);
+  const left = Math.round(x) - artPadding;
+  const start = top ? edge - capLength : edge;
+  if (top && limit < start) {
+    ctx.drawImage(art, 0, 27, artWidth, 1, left, limit, artWidth, start - limit + 15);
+  } else if (!top && limit > start + capLength) {
+    ctx.drawImage(art, 0, capLength - 17, artWidth, 1,
+      left, start + capLength - 16, artWidth, limit - start - capLength + 16);
   }
-  ctx.drawImage(officeArt.get(key), Math.round(x) - 7,
-    (top ? edge - length : edge) - 7, 114, length + 14);
+  ctx.drawImage(art, left, start - artPadding);
 }
 
 function paintOfficeObject(top, [title, type, ink, code], length) {
   const surface = document.createElement("canvas");
-  surface.width = 228;
-  surface.height = (length + 14) * 2;
+  surface.width = artWidth;
+  surface.height = length + artPadding * 2;
   const g = surface.getContext("2d");
-  g.scale(2, 2);
   g.translate(7, 7);
 
   function shape(points, fill, stroke = "#292521") {
@@ -49,7 +57,7 @@ function paintOfficeObject(top, [title, type, ink, code], length) {
     g.fillStyle = fill;
     g.fill();
     g.strokeStyle = stroke;
-    g.lineWidth = 1;
+    g.lineWidth = 2;
     g.stroke();
   }
   function block(x, y, w, h, fill) {
@@ -95,13 +103,13 @@ function paintOfficeObject(top, [title, type, ink, code], length) {
   }
 
   const edge = top ? length : 0;
-  const labelY = top ? length - 69 : 17;
+  const labelY = top ? length - 77 : 17;
   const longStart = top ? -5 : 51;
   const longEnd = top ? length - 51 : length + 5;
   g.save();
   g.shadowColor = "#080d0dd9";
-  g.shadowBlur = 10;
-  g.shadowOffsetX = 4;
+  g.shadowBlur = 0;
+  g.shadowOffsetX = 3;
   g.shadowOffsetY = top ? 4 : -3;
 
   if (type === "phone") {
@@ -124,7 +132,7 @@ function paintOfficeObject(top, [title, type, ink, code], length) {
     block(9, screenY, 82, 17, ink);
     circle(17, screenY + 8, 3, "#eaeedc");
     text(code, 24, screenY + 11, "bold 8px system-ui", "#fff4df");
-    wrapped(title, screenY + 29, 73, "900 8px system-ui", "#202e31");
+    wrapped(title, screenY + 29, 71, "900 9px system-ui", "#202e31");
     line([[41, screenY + 78], [60, screenY + 78]], "#79928d", 2);
   } else {
     const sheet = type === "binder" ? "#d9d4b8" : "#f2e7ca";
@@ -162,8 +170,8 @@ function paintOfficeObject(top, [title, type, ink, code], length) {
       }
     }
 
-    block(18, labelY - 5, 65, 50, sheet);
-    const afterTitle = wrapped(title, labelY + 10, 70, "900 9px system-ui", "#30271e");
+    block(14, labelY - 5, 73, 56, sheet);
+    const afterTitle = wrapped(title, labelY + 10, 71, "900 10px system-ui", "#30271e");
     if (type === "letter") {
       circle(50, afterTitle + 5, 8, ink);
       text("✦", 50, afterTitle + 8, "10px Georgia", "#ffe4b2", "center");
@@ -186,6 +194,6 @@ function paintOfficeObject(top, [title, type, ink, code], length) {
   // This edge is the actual entrance to the collision opening.
   const inset = top ? edge - 5 : edge;
   block(1, inset, 97, 5, type === "phone" ? "#293d3d" : ink);
-  block(1, top ? edge - 2 : edge, 97, 2, type === "phone" ? "#8faca3" : "#edcd97");
+  block(1, top ? edge - 2 : edge, 97, 2, type === "phone" ? "#9abeb2" : "#fff3c7");
   return surface;
 }

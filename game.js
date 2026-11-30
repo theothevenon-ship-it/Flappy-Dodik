@@ -20,6 +20,7 @@ const byId = id => document.getElementById(id);
 const game = byId("game");
 const canvas = byId("flight");
 const ctx = canvas.getContext("2d");
+const pilot = byId("pilot");
 const start = byId("start");
 const hud = byId("hud");
 const topBar = game.querySelector(".top");
@@ -32,7 +33,10 @@ const room = game.querySelector(".kitchen");
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const sprite = byId("home").querySelector("img");
 
-let viewWidth, viewHeight, surfaceScale, pixelRatio, ceiling, floor;
+let viewWidth, viewHeight, surfaceScale, ceiling, floor;
+let layoutDirty = true;
+let layoutReady = false;
+let surfaceLost = false;
 let mode = "home";
 let previous = 0;
 let accumulator = 0;
@@ -107,31 +111,49 @@ sound.addEventListener("click", () => {
 });
 
 function resize() {
-  const bounds = game.getBoundingClientRect();
-  const oldCeiling = ceiling;
-  const oldRange = floor - ceiling;
-  const oldWidth = viewWidth;
-  surfaceScale = Math.min(bounds.width / 400, bounds.height / 500);
-  viewWidth = bounds.width / surfaceScale;
-  viewHeight = bounds.height / surfaceScale;
-  pixelRatio = Math.min(window.devicePixelRatio || 1, 2.5);
-  canvas.width = Math.round(bounds.width * pixelRatio);
-  canvas.height = Math.round(bounds.height * pixelRatio);
-  const safeTop = topBar.offsetTop;
-  const safeBottom = parseFloat(getComputedStyle(footer).bottom);
-  ceiling = (safeTop + 136) / surfaceScale;
-  floor = viewHeight - (safeBottom + 31) / surfaceScale;
-  if (player && oldRange && mode !== "home") {
-    const reflow = y => ceiling + (y - oldCeiling) / oldRange * (floor - ceiling);
-    player.y = clamp(reflow(player.y), ceiling + 20, floor - 20);
-    const shift = playerX() - Math.min(115, oldWidth * .26);
+  const { width, height } = game.getBoundingClientRect();
+  const top = Math.min(topBar.offsetTop + 136, height * .42);
+  const bottom = footer.offsetTop - 8;
+  if (width <= 0 || bottom - top < 100) {
+    layoutReady = false;
+    return;
+  }
+
+  const scale = Math.min(width / 400, height / 500);
+  const nextCeiling = top / scale;
+  const nextFloor = bottom / scale;
+  const nextWidth = width / scale;
+  const nextHeight = height / scale;
+  layoutReady = true;
+  if (surfaceScale === scale && viewWidth === nextWidth && viewHeight === nextHeight
+      && ceiling === nextCeiling && floor === nextFloor) return;
+
+  if (player && mode !== "home") {
+    const reflow = y => nextCeiling + (y - ceiling) / (floor - ceiling) * (nextFloor - nextCeiling);
+    player.y = clamp(reflow(player.y), nextCeiling + 20, nextFloor - 20);
+    const shift = playerLane(nextWidth) - playerX();
     for (const obstacle of obstacles) {
       obstacle.x += shift;
+      obstacle.gap = Math.min(obstacle.gap, nextFloor - nextCeiling - 45);
       obstacle.center = clamp(reflow(obstacle.center),
-        ceiling + obstacle.gap / 2 + 18, floor - obstacle.gap / 2 - 18);
+        nextCeiling + obstacle.gap / 2 + 18, nextFloor - obstacle.gap / 2 - 18);
     }
     opening = reflow(opening);
   }
+  surfaceScale = scale;
+  viewWidth = nextWidth;
+  viewHeight = nextHeight;
+  ceiling = nextCeiling;
+  floor = nextFloor;
+
+  // The pixel-art canvas has a fixed world grid, even on high-DPR phones.
+  const bufferWidth = Math.round(viewWidth / 1.5);
+  const bufferHeight = Math.round(viewHeight / 1.5);
+  if (canvas.width !== bufferWidth) canvas.width = bufferWidth;
+  if (canvas.height !== bufferHeight) canvas.height = bufferHeight;
+  canvas.style.clipPath = `inset(${top}px 0 ${height - bottom}px)`;
+  pilot.style.width = 68 * scale + "px";
+  pilot.style.height = 70 * scale + "px";
 }
 
 function setPhase(value) {
@@ -146,6 +168,7 @@ function setMode(value) {
   game.dataset.mode = value;
   byId("home").hidden = value !== "home";
   hud.hidden = value !== "playing";
+  pilot.hidden = value === "home";
   byId("result").hidden = value !== "result";
   byId("footer-label").textContent = value === "home" ? "Évitez le retour à l’emploi." : "Meilleur encaissement";
   byId("footer-value").textContent = value === "home" ? "" : amount(best.amount);
@@ -162,7 +185,7 @@ function showScore() {
 }
 
 function play() {
-  if (mode === "playing" || mode === "crash") return;
+  if (mode === "playing" || mode === "crash" || !layoutReady) return;
   if (!sprite.naturalWidth) {
     sprite.addEventListener("load", play, { once: true });
     return;
@@ -209,7 +232,8 @@ window.addEventListener("keydown", event => {
   if (!event.repeat) flap();
 });
 
-function playerX() { return Math.min(115, viewWidth * .26); }
+function playerLane(width) { return Math.min(115, width * .26); }
+function playerX() { return playerLane(viewWidth); }
 
 function notice(message, credit = "", alert = false) {
   byId("notice").textContent = message;
@@ -343,67 +367,66 @@ function hits(x, y, radius, left, right, top, bottom) {
 }
 
 function draw() {
-  ctx.setTransform(pixelRatio * surfaceScale, 0, 0, pixelRatio * surfaceScale, 0, 0);
-  ctx.clearRect(0, 0, viewWidth + 1, viewHeight + 1);
-  if (mode === "home") return;
+  if (!player || !layoutReady) return;
   const animate = !motion.matches;
   if (animate && mode === "playing") {
-    const nextDrift = Math.round(Math.sin(glide / 1000) * -6);
+    const nextDrift = Math.round(Math.sin(glide / 1000) * -3) * 2;
     if (nextDrift !== drift) {
       drift = nextDrift;
       room.style.setProperty("--drift", drift + "px");
     }
   }
-  ctx.save();
-  if (flash && animate) ctx.translate(Math.sin(flash * 62) * flash * 5, Math.cos(flash * 45) * flash * 3);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, ceiling, viewWidth, floor - ceiling);
-  ctx.clip();
+  const shakeX = flash && animate ? Math.sin(flash * 62) * flash * 5 : 0;
+  const shakeY = flash && animate ? Math.cos(flash * 45) * flash * 3 : 0;
+  const squash = animate ? player.kick * .05 : 0;
+  const x = Math.round((playerX() + shakeX) * surfaceScale);
+  const y = Math.round((player.y + shakeY) * surfaceScale);
+  pilot.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)
+    rotate(${player.angle}rad) scale(${1 - squash}, ${1 + squash})`;
+
+  if (!ctx || surfaceLost) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const sx = canvas.width / viewWidth;
+  const sy = canvas.height / viewHeight;
+  ctx.setTransform(sx, 0, 0, sy, shakeX * sx, shakeY * sy);
+  ctx.imageSmoothingEnabled = false;
   if (phase >= 2 && animate) {
     ctx.fillStyle = "rgba(233, 220, 180, .25)";
     for (let i = 0; i < 9; i++) {
-      const x = viewWidth - (elapsed * (3 + i % 4) + i * 149) % viewWidth;
-      const y = ceiling + (i * 127 + elapsed * 6) % (floor - ceiling);
-      ctx.fillRect(x, y, i % 3 ? 1 : 2, i % 3 ? 1 : 2);
+      const px = viewWidth - (elapsed * (3 + i % 4) + i * 149) % viewWidth;
+      const py = ceiling + (i * 127 + elapsed * 6) % (floor - ceiling);
+      ctx.fillRect(px, py, 2, 2);
     }
   }
-  const length = Math.ceil(viewHeight / 100) * 100;
   for (const obstacle of obstacles) {
     if (obstacle.x > viewWidth + 8) continue;
-    drawOfficeObject(ctx, obstacle.x, Math.round(obstacle.center - obstacle.gap / 2), true, obstacle.variant, length);
-    drawOfficeObject(ctx, obstacle.x, Math.round(obstacle.center + obstacle.gap / 2), false, obstacle.variant, length);
+    const top = Math.round(obstacle.center - obstacle.gap / 2);
+    const bottom = Math.round(obstacle.center + obstacle.gap / 2);
+    drawOfficeObject(ctx, obstacle.x, top, ceiling, true, obstacle.variant);
+    drawOfficeObject(ctx, obstacle.x, bottom, floor, false, obstacle.variant);
   }
-  ctx.restore();
-  ctx.strokeStyle = "#f4d39655";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(0, Math.round(ceiling) + .5);
-  ctx.lineTo(viewWidth, Math.round(ceiling) + .5);
-  ctx.moveTo(0, Math.round(floor) + .5);
-  ctx.lineTo(viewWidth, Math.round(floor) + .5);
-  ctx.stroke();
-
+  ctx.fillStyle = "#dcc08c";
+  ctx.fillRect(0, ceiling, viewWidth, 2);
+  ctx.fillRect(0, floor - 2, viewWidth, 2);
   for (const particle of particles) {
     ctx.fillStyle = "#ffd282";
     ctx.globalAlpha = Math.min(1, particle.life * 3);
     ctx.fillRect(particle.x, particle.y, 3, 3);
   }
   ctx.globalAlpha = 1;
-  ctx.translate(playerX(), player.y);
-  ctx.rotate(player.angle);
-  const squash = animate ? player.kick * .05 : 0;
-  ctx.scale(1 - squash, 1 + squash);
-  ctx.shadowColor = "#070b0bd9";
-  ctx.shadowOffsetY = 4;
-  ctx.shadowBlur = 7;
-  ctx.drawImage(sprite, -34, -35, 68, 70);
-  ctx.restore();
 }
 
 function loop(now) {
-  const dt = previous ? Math.min((now - previous) / 1000, .05) : 0;
+  requestAnimationFrame(loop);
+  const dt = previous && !layoutDirty ? Math.min((now - previous) / 1000, .05) : 0;
   previous = now;
+  const needsRedraw = layoutDirty;
+  if (layoutDirty) {
+    layoutDirty = false;
+    resize();
+  }
+  if (!layoutReady || surfaceLost || document.hidden) return;
   if (mode === "playing" || mode === "crash") {
     accumulator += dt;
     while (accumulator >= STEP) {
@@ -411,20 +434,27 @@ function loop(now) {
       update(STEP);
     }
     draw();
-  } else if (mode === "result" && flash) {
+  } else if (mode === "result" && (flash || needsRedraw)) {
     flash = 0;
     draw();
   }
-  requestAnimationFrame(loop);
 }
 
-window.addEventListener("resize", () => {
-  resize();
-  draw();
+function invalidateLayout() { layoutDirty = true; }
+window.addEventListener("resize", invalidateLayout);
+window.visualViewport?.addEventListener("resize", invalidateLayout);
+if (typeof ResizeObserver === "function") new ResizeObserver(invalidateLayout).observe(game);
+canvas.addEventListener("contextlost", () => {
+  surfaceLost = true;
+});
+canvas.addEventListener("contextrestored", () => {
+  surfaceLost = false;
+  invalidateLayout();
 });
 document.addEventListener("visibilitychange", () => {
   previous = 0;
   accumulator = 0;
+  invalidateLayout();
 });
 resize();
 requestAnimationFrame(loop);
