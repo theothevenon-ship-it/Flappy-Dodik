@@ -3,7 +3,8 @@
 const JOBS = [
   ["PLONGEUR"], ["COMMIS"], ["CHEF", "DE PARTIE"], ["CHEF", "PÂTISSIER"],
   ["SERVEUR"], ["GRILLARDIN"], ["ÉCAILLER"], ["CUISINIER"],
-  ["BARMAN"], ["TRAITEUR"], ["PIZZAÏOLO"], ["AIDE", "CUISINE"]
+  ["BARMAN"], ["TRAITEUR"], ["PIZZAÏOLO"], ["AIDE", "CUISINE"],
+  ["CAISSIER"], ["LIVREUR"], ["VIGILE"], ["AGENT", "DE QUAI"], ["AGENT", "D’ENTRETIEN"]
 ];
 // Two-tone sprites drawn on a nine-pixel grid. The order follows JOBS.
 const JOB_ART = [
@@ -18,16 +19,24 @@ const JOB_ART = [
   ["#d7e4df", "#e7ae65", ["#########",".#.....#.","..#+++#..","...#+#...","....#....","....#....","....#....","..#####..","........."]],
   ["#e0ad68", "#eee1ba", [".........","...+++...","...+.+...",".#######.","#########","#++###++#","#++###++#","#########","........."]],
   ["#f6c56a", "#bd453e", ["....#....","...###...","...#+#...","..#####..","..+##+#..",".#######+",".##+####.","#########","........."]],
-  ["#b8d7cb", "#fff3d4", ["..#...#..","..#...#..","..#####..","..###++..",".####++#.","#####++##","###+++###","###+++###","#########"]]
+  ["#b8d7cb", "#fff3d4", ["..#...#..","..#...#..","..#####..","..###++..",".####++#.","#####++##","###+++###","###+++###","#########"]],
+  ["#cdd7db", "#79c6ac", ["..#####..","..#+++#..","..#####..","...#.....",".#######.",".#++#++#.",".#######.","#########",".#######."]],
+  ["#80c9df", "#e7bb76", [".........",".#####...","######+..","###+##++.",".#####++.",".#######.","#########","..++..++.","..++..++."]],
+  ["#b5bdd4", "#e9c679", ["..#####..",".#######.","#########","##..+..##","##.+++.##",".#..+..#.",".##...##.","..#####..","...###..."]],
+  ["#d9aa6a", "#9dced2", ["..##.##..",".#######.",".###+###.",".###+###.",".#######.",".........","+++++++++",".++...++.","+++++++++"]],
+  ["#b9d1c9", "#f0d283", [".......#.","......##.",".....##..","....##...","...##....","..+++....",".+++++...","+++++++..","+++++++.."]]
 ];
 
 const TERMS = [
   "1 semaine", "Ce soir", "Dès lundi", "Extra samedi", "Service midi",
-  "Service du soir", "En coupure", "Pour un banquet", "Pour la saison", "CDD 3 mois"
+  "Service du soir", "En coupure", "Pour un banquet", "Pour la saison", "CDD 3 mois", "Mission intérim"
 ];
+const ODD_JOB_TERMS = ["Mission intérim", "Renfort inventaire", "CDD 3 mois",
+  "Dès lundi", "Extra samedi", "Équipe du matin", "1 semaine"];
 const FORMATS = ["ticket", "poster", "clipboard", "classified"];
 function contractFor(offer) {
   const { rows, detail } = offer;
+  if (detail === "Mission intérim" || detail === "Renfort inventaire") return "INTÉRIM";
   if (detail === "Ce soir" || detail === "Extra samedi" || detail === "Pour un banquet") return "EXTRA";
   if (detail === "Pour la saison") return "SAISONNIER";
   if (detail === "1 semaine" || detail === "CDD 3 mois") return "CDD";
@@ -43,7 +52,8 @@ function makeOfferDrawer(random) {
   return function drawJobOffer(phone) {
     if (!jobDeck.length) {
       jobDeck = JOBS.flatMap((rows, job) => {
-        const details = job === 1 ? [...TERMS, "Motivé et sérieux", "Débutant OK"] : TERMS;
+        const details = job >= 12 ? ODD_JOB_TERMS
+          : job === 1 ? [...TERMS, "Motivé et sérieux", "Débutant OK"] : TERMS;
         return details.map(detail => ({ rows, detail }));
       });
     }

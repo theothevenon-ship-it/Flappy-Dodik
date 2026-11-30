@@ -7,9 +7,9 @@ const LEVELS = {
   hard: { label: "Difficile", speed: 1.17, gap: -23, moving: 6 }
 };
 const POLICE_QUESTIONS = [
-  ["Quel était votre poste au restaurant ?", ["Patron", "Alternant", "Mandataire"], 1],
-  ["Pourquoi le restaurant a fermé ?", ["L’entreprise est en liquidation", "C’est le jour de repos", "Le chef est parti pêcher"], 0],
-  ["Qu’est-ce qui tombe encore malgré la fermeture ?", ["Les commandes", "Les pourboires", "Le salaire"], 2]
+  ["Le chien aboie devant la glacière qui sent la marée. Qu’est-ce qu’il a trouvé ?", ["Un ticket de caisse", "Le poisson de Dodik", "Un rond-point démontable"], 1],
+  ["Le labo est formel : la poudre blanche, c’est de la farine. Quel est le mobile ?", ["Une tentative de béchamel", "Un excès de vitesse", "Le vol d’un pédalo"], 0],
+  ["Vous avez dit « j’ai pris de la vitesse ». Avec quoi, exactement ?", ["Un sachet de basilic", "Deux cafés serrés", "La Peugeot 206"], 2]
 ];
 const GOD_SECONDS = 6;
 const TURBO_SECONDS = 8;
@@ -139,6 +139,7 @@ let levelId = "normal";
 let policeBonus = 0;
 let detained = false;
 let policeQuestion;
+let policeRound = 0;
 let runRanked = false;
 const police = byId("police");
 const ranking = byId("ranking");
@@ -839,14 +840,10 @@ function update(dt) {
   particles = particles.filter(particle => particle.life > 0);
 }
 
-function startInterrogation() {
-  toast.hidden = true;
-  setMode("police");
-  updateGodStatus();
-  draw();
-  const answers = byId("police-answers");
-  const [question, options, correct] = POLICE_QUESTIONS[score % POLICE_QUESTIONS.length];
+function renderPoliceQuestion() {
+  const [question, options, correct] = POLICE_QUESTIONS[policeRound];
   policeQuestion = correct;
+  byId("police-progress").textContent = `${policeRound + 1}/${POLICE_QUESTIONS.length}`;
   byId("police-question").textContent = question;
   byId("police-options").replaceChildren(...options.map((option, index) => {
     const button = document.createElement("button");
@@ -855,26 +852,43 @@ function startInterrogation() {
     button.addEventListener("click", () => answerInterrogation(index));
     return button;
   }));
-  answers.hidden = true;
+  byId("police-options").firstElementChild.focus({preventScroll: true});
+}
+
+function startInterrogation() {
+  toast.hidden = true;
+  setMode("police");
+  updateGodStatus();
+  draw();
+  const answers = byId("police-answers");
+  const progress = byId("police-progress");
+  policeRound = 0;
+  answers.hidden = progress.hidden = true;
   police.showModal();
   tune([[206, 0, .28, .10], [268, .18, .28, .09]]);
   setTimeout(() => {
     if (mode !== "police") return;
-    answers.hidden = false;
-    byId("police-options").firstElementChild.focus({preventScroll: true});
+    answers.hidden = progress.hidden = false;
+    renderPoliceQuestion();
   }, motion.matches ? 0 : 1320);
 }
 
 function answerInterrogation(index) {
   if (mode !== "police" || byId("police-answers").hidden) return;
-  police.close();
   if (index !== policeQuestion) {
+    police.close();
     detained = true;
     godUntil = turboUntil = 0;
     updateGodStatus();
     finish();
     return;
   }
+  policeRound++;
+  if (policeRound < POLICE_QUESTIONS.length) {
+    renderPoliceQuestion();
+    return;
+  }
+  police.close();
   policeBonus = earnings();
   updateRecord();
   setMode("playing");
