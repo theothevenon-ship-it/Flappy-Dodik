@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=18">
   <script src="obstacles.js?v=11" defer></script>
-  <script src="game.js?v=18" defer></script>
+  <script src="game.js?v=19" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -56,7 +56,7 @@
     <div id="interrupt" hidden aria-hidden="true">
       <canvas id="interrupt-frame" width="60" height="116"></canvas>
     </div>
-    <audio id="soundtrack" src="assets/arcade-loop.mp3" preload="none" loop></audio>
+    <audio id="soundtrack" src="assets/arcade-loop.mp3?v=2" preload="none" loop></audio>
 
     <section id="home" class="home" aria-labelledby="title">
       <div class="intro">
@@ -105,13 +105,13 @@
         <h2 id="brief-title">Service terminé.</h2>
       </div>
       <div class="brief-story">
-        <p>Dodik, alternant. Zéro client, rideau baissé. Le resto part en liquidation.</p>
+        <p>Dodik était alternant dans un resto. Faute de clients, le patron baisse le rideau et l’entreprise part en liquidation.</p>
         <div class="brief-transfer">
           <span>Notification bancaire</span>
           <strong id="brief-credit">+1 400 €</strong>
           <span>Libellé : salaire</span>
         </div>
-        <p class="brief-last">Le seul truc qui bosse encore, c’est le virement. Dodik, surtout, ne touche à rien.</p>
+        <p>Le salaire, lui, a oublié de s’arrêter.</p><p class="brief-last">Fais voler Dodik entre les offres d’emploi. Chaque contrat évité, c’est un mois de salaire en plus. S’il en touche un, il est embauché.</p>
       </div>
       <button id="takeoff" class="primary" type="button" autofocus><span>DÉCOLLER</span><span class="arrow" aria-hidden="true">→</span></button>
     </dialog>

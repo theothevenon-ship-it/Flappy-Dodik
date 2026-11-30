@@ -610,13 +610,13 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   position: absolute;
   inset: 0;
   background-color: #1d3145;
-  background-image: url("assets/arbresle-1.webp?v=2");
+  background-image: url("assets/arbresle-1.webp?v=3");
   background-position: center 51%;
   background-size: cover;
   image-rendering: pixelated;
 }
-.police-frame:nth-child(2) { background-image: url("assets/arbresle-2.webp?v=2"); }
-.police-frame:nth-child(3) { background-image: url("assets/arbresle-3.webp?v=2"); }
+.police-frame:nth-child(2) { background-image: url("assets/arbresle-2.webp?v=3"); }
+.police-frame:nth-child(3) { background-image: url("assets/arbresle-3.webp?v=3"); }
 #police[open] .police-frame:nth-child(2) { animation: reveal-frame .16s .34s ease-out both; }
 #police[open] .police-frame:nth-child(3) { animation: reveal-frame .19s .82s ease-out both; }
 @keyframes reveal-frame { from { opacity: 0; } to { opacity: 1; } }
@@ -803,4 +803,15 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   border: 2px solid #e6d9aa;
   box-shadow: 0 0 0 5px #171b20;
   image-rendering: pixelated;
+}
+
+#brief { max-height: 92dvh; overflow-y: auto; }
+@media (max-height: 580px) {
+  .brief-scene { min-height: 98px; }
+  .brief-scene img { width: 84px; }
+  .brief-story { padding-top: 12px; }
+}
+@media (max-height: 580px) {
+  #police-scene { height: clamp(100px, 24dvh, 145px); }
+  .police-copy { padding-block: 10px 12px; }
 }

@@ -7,10 +7,11 @@ const LEVELS = {
   hard: { label: "Difficile", speed: 1.17, gap: -23, moving: 6 }
 };
 const POLICE_QUESTIONS = [
-  ["Bab vous écrit « passe à la maiz en fumer un stuv ». Dans le PV, on traduit « stuv » comment ?", ["Une bougie parfumée", "Un joint de weed", "Un abonnement à la pêche"], 1],
-  ["Une barrette dans la boîte à gants. Analyse du labo : 70 % cacao. On saisit quoi ?", ["Le chocolat du goûter", "Une plantation clandestine", "La boîte de vitesses"], 0],
-  ["Deuxième joint dans la 206. Le mécano dit qu’il est entre le bloc moteur et la culasse. C’est lequel ?", ["Le joint du frigo", "Le joint de carrelage", "Le joint de culasse"], 2]
+  ["Le chien des stups a trouvé de la beuh. Au menu, le chef l’a rebaptisée « persil premium, 38 € ». On écrit quoi dans le PV ?", ["Persil premium", "Frites en garde à vue", "Menu sans permis"], 0],
+  ["Bab dit « viens fumer un stuv ». Le commissaire note : « nouvelle finition de Peugeot ». Tu corriges comment ?", ["C’est la 206 toutes options", "C’est le permis du poisson", "Un stuv, c’est un joint"], 2],
+  ["On a retrouvé un deuxième joint dans la 206. Le mécano précise « entre le bloc moteur et la culasse ». Tu le ranges où ?", ["Dans le brownie du commissaire", "Dans le moteur", "Au bout des dix lignes à carpe"], 1]
 ];
+const MUSIC_CUES = ["police", "fishing", "order", "turbo", "god", "fish", "interrupt"];
 const SIDE_GAMES = {
   fishing: { title: "Pêche avec Thev", instruction: "10 lignes à carpe. Une touche. Ferre quand le bouchon entre dans la zone verte.", prize: 700 },
   order: { title: "Le dernier bon", instruction: "Mémorise la commande, puis retape les trois plats dans l’ordre.", prize: 600 }
@@ -304,12 +305,67 @@ function tune(notes) {
   }
 }
 
-function syncSoundtrack() {
-  if (!soundEnabled || document.hidden || (mode !== "home" && mode !== "playing") || interruptRemaining > 0) {
-    soundtrack.pause();
-    return;
+const cueBuffers = new Map();
+let cueSource;
+let currentMusic = "";
+let musicRevision = 0;
+
+function loadCue(name) {
+  if (!cueBuffers.has(name)) {
+    const loading = fetch(`assets/cue-${name}.mp3`).then(response => {
+      if (!response.ok) throw new Error("Piste indisponible");
+      return response.arrayBuffer();
+    }).then(data => audioContext.decodeAudioData(data));
+    cueBuffers.set(name, loading);
+    loading.catch(() => cueBuffers.delete(name));
   }
-  if (soundtrack.paused) soundtrack.play().catch(() => {});
+  return cueBuffers.get(name);
+}
+
+function musicForState() {
+  if (!soundEnabled || document.hidden) return "";
+  if (mode === "police") return "police";
+  if (mode === "sidegame") return sideGame.kind;
+  if (interruptRemaining > 0) return "interrupt";
+  if (mode === "playing") {
+    if (elapsed < godUntil) return "god";
+    if (elapsed < turboUntil) return "turbo";
+    if (pickupRemaining > 0 && pickup.dataset.kind === "fish") return "fish";
+  }
+  return mode === "home" || mode === "playing" ? "main" : "";
+}
+
+function syncSoundtrack() {
+  const wanted = musicForState();
+  const next = wanted === "main" || audioContext?.state === "running" ? wanted : "";
+  if (next !== currentMusic) {
+    currentMusic = next;
+    const revision = ++musicRevision;
+    if (cueSource) {
+      cueSource.stop();
+      cueSource = null;
+    }
+    if (next && next !== "main") loadCue(next).then(buffer => {
+      if (revision !== musicRevision || audioContext.state !== "running") return;
+      const source = audioContext.createBufferSource();
+      const gain = audioContext.createGain();
+      source.buffer = buffer;
+      source.loop = next !== "fish" && next !== "interrupt";
+      gain.gain.value = .63;
+      source.connect(gain);
+      gain.connect(audioContext.destination);
+      source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
+        if (cueSource === source) cueSource = null;
+      };
+      cueSource = source;
+      source.start();
+    }).catch(() => {});
+  }
+
+  if (next !== "main") soundtrack.pause();
+  else if (soundtrack.paused) soundtrack.play().catch(() => {});
 }
 
 sound.addEventListener("click", () => {
@@ -322,7 +378,12 @@ sound.addEventListener("click", () => {
   if (!Audio) return;
   try {
     audioContext ??= new Audio();
-    audioContext.resume().then(() => tune([[520, 0, .13, .08]])).catch(() => {});
+    audioContext.resume().then(() => {
+      if (!soundEnabled) return;
+      MUSIC_CUES.forEach(loadCue);
+      syncSoundtrack();
+      tune([[520, 0, .13, .08]]);
+    }).catch(() => {});
   } catch {}
 });
 
@@ -413,7 +474,7 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
   if (!game.hasAttribute("data-assets-ready")) {
     for (let frame = 1; frame <= 3; frame++) {
       const preload = new Image();
-      preload.src = `assets/arbresle-${frame}.webp?v=2`;
+      preload.src = `assets/arbresle-${frame}.webp?v=3`;
     }
   }
   game.setAttribute("data-assets-ready", "");
@@ -643,6 +704,7 @@ function spawn(speed, difficulty) {
 function updateGodStatus() {
   const active = elapsed < godUntil;
   const turbo = elapsed < turboUntil;
+  const musicChanged = game.dataset.god !== String(active) || game.dataset.turbo !== String(turbo);
   godStatus.hidden = !active && !turbo;
   storm.hidden = !active;
   game.dataset.god = active;
@@ -655,6 +717,7 @@ function updateGodStatus() {
   if (turbo) parts.push(`206 · ${Math.ceil(turboUntil - elapsed)} s`);
   const label = parts.join(" / ");
   if (godStatus.textContent !== label) godStatus.textContent = label;
+  if (musicChanged) syncSoundtrack();
 }
 
 function collectCar() {
@@ -688,6 +751,7 @@ function holdPickup(kind, title, effect) {
   else if (kind === "token") drawToken(43, 26, false, pickupArt, false);
   else drawFish(43, 28, false, pickupArt);
   pickup.hidden = false;
+  syncSoundtrack();
 }
 
 function burst(x, y, count, colors = ["#ffe672", "#83e9ff", "#d9a1ff"]) {
@@ -1433,7 +1497,10 @@ function loop(now) {
   }
   if (pickupRemaining > 0) {
     pickupRemaining = Math.max(0, pickupRemaining - frameTime);
-    if (!pickupRemaining) pickup.hidden = true;
+    if (!pickupRemaining) {
+      pickup.hidden = true;
+      syncSoundtrack();
+    }
     draw();
     return;
   }
