@@ -1,6 +1,13 @@
 "use strict";
 
 const MONTHLY_SALARY = 1400;
+const PRECISION_BONUS = 100;
+const STAMPS = {
+  six: ["Six mois sans réponse", "Éviter six offres dans la même partie."],
+  fish: ["Sauvé par la poiscaille", "Laisser le poisson gober un contrat."],
+  audit: ["Contrôle classé sans suite", "Franchir les trois offres du contrôle RH."],
+  close: ["À une nageoire près", "Toucher une prime de justesse."]
+};
 const GRAVITY = 960;
 const IMPULSE = -315;
 const STEP = 1 / 120;
@@ -95,6 +102,39 @@ let bonusAt = 0;
 let shield = false;
 let deflection;
 let hiredFor;
+let precision = 0;
+let auditCleared = 0;
+const stampBook = byId("stamp-book");
+const earnedStamps = new Set(readStamps());
+
+function readStamps() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("flappy-dodik-stamps"));
+    return Array.isArray(saved) ? saved.filter(key => Object.hasOwn(STAMPS, key)) : [];
+  } catch { return []; }
+}
+
+function unlockStamp(key) {
+  if (earnedStamps.has(key)) return;
+  earnedStamps.add(key);
+  try { localStorage.setItem("flappy-dodik-stamps", JSON.stringify([...earnedStamps])); } catch {}
+}
+
+byId("stamps").addEventListener("click", () => {
+  byId("stamp-list").replaceChildren(...Object.entries(STAMPS).map(([key, [title, description]]) => {
+    const entry = document.createElement("li");
+    entry.dataset.earned = earnedStamps.has(key);
+    const name = document.createElement("strong");
+    name.textContent = title;
+    const hint = document.createElement("span");
+    hint.textContent = (earnedStamps.has(key) ? "Obtenu · " : "À débloquer · ") + description;
+    entry.append(name, hint);
+    return entry;
+  }));
+  stampBook.showModal();
+});
+
+function earnings() { return score * MONTHLY_SALARY + precision * PRECISION_BONUS; }
 
 function readRecord() {
   const clean = number => Number.isSafeInteger(number) && number >= 0 ? number : 0;
@@ -107,9 +147,9 @@ function readRecord() {
 }
 
 function updateRecord() {
-  if (score <= best.months && score <= best.score && score * MONTHLY_SALARY <= best.amount) return;
+  if (score <= best.months && score <= best.score && earnings() <= best.amount) return;
   best = {
-    amount: Math.max(best.amount, score * MONTHLY_SALARY),
+    amount: Math.max(best.amount, earnings()),
     months: Math.max(best.months, score),
     score: Math.max(best.score, score)
   };
@@ -214,7 +254,7 @@ function setMode(value) {
 }
 
 function showScore() {
-  money.textContent = amount(score * MONTHLY_SALARY);
+  money.textContent = amount(earnings());
   byId("duration").textContent = duration(score);
   if (score && !motion.matches && money.animate) {
     money.animate([{ transform: "scale(1.09)", color: "#f7c66b" }, { transform: "scale(1)", color: "#fff3d4" }],
@@ -240,6 +280,8 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
   shield = false;
   deflection = undefined;
   hiredFor = undefined;
+  precision = 0;
+  auditCleared = 0;
   byId("shield-status").hidden = true;
   elapsed = accumulator = score = flash = glide = 0;
   player = { y: ceiling + (floor - ceiling) * .52, v: IMPULSE, kick: 1, angle: -.28 };
@@ -268,7 +310,7 @@ function flap() {
 }
 
 game.addEventListener("pointerdown", event => {
-  if (!event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
+  if (stampBook.open || !event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
   if (mode === "home" || mode === "playing") {
     event.preventDefault();
     flap();
@@ -286,7 +328,7 @@ if (linkedDay) {
   byId("daily").textContent = "Partie libre";
 }
 window.addEventListener("keydown", event => {
-  if ((event.code !== "Space" && event.code !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (stampBook.open || (event.code !== "Space" && event.code !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.code === "Space" && (event.target === sound || (mode !== "playing" && event.target instanceof HTMLButtonElement))) return;
   event.preventDefault();
   if (!event.repeat) flap();
@@ -301,6 +343,10 @@ function notice(message, credit = "", alert = false, sender = "") {
   const senderLabel = byId("sender");
   senderLabel.textContent = sender;
   senderLabel.hidden = !sender;
+  const avatar = byId("message-avatar");
+  avatar.hidden = !sender;
+  avatar.textContent = sender.slice(0, 1);
+  toast.dataset.urgent = false;
   toast.dataset.message = Boolean(sender);
   toast.dataset.alert = alert;
   toast.hidden = false;
@@ -308,21 +354,39 @@ function notice(message, credit = "", alert = false, sender = "") {
 }
 
 function updateNextOffer() {
-  const next = obstacles.find(obstacle => !obstacle.passed)?.variant;
+  const obstacle = obstacles.find(obstacle => !obstacle.passed);
+  const next = obstacle?.variant;
   byId("next-role").textContent = next ? next.rows.join(" ") : "Aucune offre";
   byId("next-detail").textContent = next?.detail ?? "";
+  const audit = obstacle?.audit;
+  game.querySelector(".offer-heading").textContent = audit ? `Contrôle RH · ${audit}/3` : "À éviter";
 }
 
 function cleared(obstacle) {
   obstacle.passed = true;
   updateNextOffer();
   score++;
+  if (score === 6) unlockStamp("six");
+  const close = !obstacle.deflected && obstacle.clearance <= 8;
+  if (close) {
+    precision++;
+    unlockStamp("close");
+  }
+  if (obstacle.audit) auditCleared++;
   updateRecord();
   showScore();
   const level = PHASE_MONTHS.filter(month => score >= month).length - 1;
   if (level !== phase) setPhase(level);
-  if ((score === 1 || score % 4 === 0 || PHASE_MONTHS.includes(score))
-      && (toast.hidden || toast.dataset.message !== "true")) {
+  const availableNotice = toast.hidden || (toast.dataset.message !== "true" && toast.dataset.urgent !== "true");
+  if (obstacle.audit === 3 && auditCleared === 3) {
+    unlockStamp("audit");
+    notice("Contrôle classé sans suite", close ? "+" + amount(PRECISION_BONUS) : "");
+    toast.dataset.urgent = true;
+    toastUntil = elapsed + 2.8;
+  } else if (close && availableNotice) {
+    notice("Prime de justesse", "+" + amount(PRECISION_BONUS));
+  } else if ((score === 1 || score % 4 === 0 || PHASE_MONTHS.includes(score))
+      && availableNotice) {
     const headline = score === 1 ? CREDITS[0] : score === 3 || score === 12 ? CREDITS[2] : pick(CREDITS);
     notice(headline, "+" + amount(MONTHLY_SALARY));
   }
@@ -335,7 +399,12 @@ function cleared(obstacle) {
 }
 
 function spawn(speed, difficulty) {
-  const gap = Math.min(218 - 63 * difficulty, floor - ceiling - 45);
+  const audit = spawned >= 6 && spawned < 9 ? spawned - 5 : 0;
+  const gap = Math.min(218 - 63 * difficulty - (audit ? 14 : 0), floor - ceiling - 45);
+  if (spawned === 5) {
+    notice("On arrive. Trois offres à examiner.", "", false, "RH");
+    toast.dataset.urgent = true;
+  }
   const swing = 70 + 27 * difficulty;
   const offset = spawned === 0 ? 0 : (offerRandom() - .5) * 2 * swing;
   opening = clamp(opening + offset, ceiling + gap / 2 + 20, floor - gap / 2 - 20);
@@ -344,7 +413,7 @@ function spawn(speed, difficulty) {
   rareLast = late;
   obstacles.push({
     x: viewWidth + 10, center: opening, gap, variant, passed: false,
-    bonus: ++spawned === bonusAt, deflected: false
+    bonus: ++spawned === bonusAt, deflected: false, clearance: Infinity, audit
   });
   updateNextOffer();
   // Distance sets the spacing even as the horizontal speed increases.
@@ -367,12 +436,17 @@ function hiringReason() {
 }
 
 function finish() {
+  toast.hidden = true;
   byId("crash-reason").textContent = hiringReason();
+  byId("audit-result").hidden = auditCleared !== 3;
+  const precisionResult = byId("precision-result");
+  precisionResult.hidden = !precision;
+  precisionResult.textContent = "+" + amount(precision * PRECISION_BONUS) + " de justesse";
   byId("receipt-label").textContent = challengeDay ? "Défi du " + challengeDay : "Situation administrative";
   byId("record-label").textContent = challengeDay ? "Record du défi" : "Record";
   byId("share").hidden = !challengeDay;
   byId("share-status").hidden = true;
-  byId("total").textContent = amount(score * MONTHLY_SALARY);
+  byId("total").textContent = amount(earnings());
   byId("months").textContent = duration(score);
   byId("record").textContent = amount(best.amount);
   setMode("result");
@@ -430,15 +504,20 @@ function update(dt) {
       notice("Poisson prêt à prendre pour toi");
       tune([[610, 0, .14, .08], [880, .09, .16, .07]]);
     }
-    if (!obstacle.deflected && (hits(headX, headY, 14, left, right, top, bottom)
-        || hits(fishX - 18 * cos, fishY - 18 * sin, 9, left, right, top, bottom)
-        || hits(fishX + 18 * cos, fishY + 18 * sin, 9, left, right, top, bottom))) {
+    const clearance = Math.min(
+      edgeClearance(headX, headY, 14, left, right, top, bottom),
+      edgeClearance(fishX - 18 * cos, fishY - 18 * sin, 9, left, right, top, bottom),
+      edgeClearance(fishX + 18 * cos, fishY + 18 * sin, 9, left, right, top, bottom)
+    );
+    obstacle.clearance = Math.min(obstacle.clearance, clearance);
+    if (!obstacle.deflected && clearance < 0) {
       if (!shield) {
         crash(obstacle.variant);
         return;
       }
       shield = false;
       obstacle.deflected = true;
+      unlockStamp("fish");
       deflection = { y: player.y, at: elapsed };
       byId("shield-status").hidden = true;
       player.y = obstacle.center;
@@ -473,19 +552,18 @@ function update(dt) {
   particles = particles.filter(particle => particle.life > 0);
 }
 
-function hits(x, y, radius, left, right, top, bottom) {
+function edgeClearance(x, y, radius, left, right, top, bottom) {
   const dx = x - clamp(x, left, right);
-  // A center outside the gap is already vertically inside an obstacle.
-  if (y < top || y > bottom) return Math.abs(dx) < radius;
-  const edgeDistance = Math.min(y - top, bottom - y);
-  return dx * dx + edgeDistance * edgeDistance < radius * radius;
+  if (Math.abs(dx) > radius + 8) return Infinity;
+  const dy = Math.max(0, Math.min(y - top, bottom - y));
+  return Math.hypot(dx, dy) - radius;
 }
 
 byId("share").addEventListener("click", async () => {
   const url = new URL(location.pathname, location.origin);
   url.searchParams.set("defi", challengeDay);
   const title = "Flappy Dodik · Défi du jour";
-  const result = `${challengeDay} · ${amount(score * MONTHLY_SALARY)} encaissés · ${hiringReason()}`;
+  const result = `${challengeDay} · ${amount(earnings())} encaissés · ${hiringReason()}`;
   const status = byId("share-status");
   try {
     if (navigator.share) {

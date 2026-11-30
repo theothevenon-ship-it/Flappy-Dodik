@@ -5,6 +5,22 @@ const JOBS = [
   ["SERVEUR"], ["GRILLARDIN"], ["ÉCAILLER"], ["CUISINIER"],
   ["BARMAN"], ["TRAITEUR"], ["PIZZAÏOLO"], ["AIDE", "CUISINE"]
 ];
+// Two-tone sprites drawn on a nine-pixel grid. The order follows JOBS.
+const JOB_ART = [
+  ["#f3eee1", "#83b3c5", [".........","..#####..",".+++++++.",".#######.",".........","..#####..",".+++++++.",".#######.","..#####.."]],
+  ["#d9aa6a", "#b8d0d5", ["........+","......+++","....++++.","..+++++..","...+++...","...#.....","..##.....",".##......","##......."]],
+  ["#efeee0", "#9eb5bf", [".###.###.","#########","#########",".#######.","..#####..","..+++++..","..#####..","..#####..","........."]],
+  ["#ffd681", "#ee8c88", ["....#....","...+++...","..+++++..",".+++++++.",".#######.",".##+#+##.",".#######.","#########","........."]],
+  ["#cddce0", "#fff4d4", ["....+....","...+++...","..#####..",".######+.",".#####++.","#########",".........","....#....","..#####.."]],
+  ["#d98b59", "#f7b755", ["#+..+...#","#+.+.+.++","..+#+#...","..+++++..",".........","#########","#.#.#.#.#","#########",".#.....#."]],
+  ["#ded4b6", "#98c4bd", ["..#####..",".#++#++#.","#+++#+++#","#++###++#","#++###++#",".#++#++#.","..##+##..","...###...","........."]],
+  ["#bfd5d4", "#d18b53", ["..+..+...","...+..+..",".........",".#######.","#######.#",".#+++++#.",".#+++++#.","..#####..","........."]],
+  ["#d7e4df", "#e7ae65", ["#########",".#.....#.","..#+++#..","...#+#...","....#....","....#....","....#....","..#####..","........."]],
+  ["#e0ad68", "#eee1ba", [".........","...+++...","...+.+...",".#######.","#########","#++###++#","#++###++#","#########","........."]],
+  ["#f6c56a", "#bd453e", ["....#....","...###...","...#+#...","..#####..","..+##+#..",".#######+",".##+####.","#########","........."]],
+  ["#b8d7cb", "#fff3d4", ["..#...#..","...###...","..####+..","..####+..",".########",".##+++###",".##+.+###",".##+++###",".########"]]
+];
+
 const TERMS = [
   "1 semaine", "Ce soir", "Dès lundi", "Extra samedi", "Service midi",
   "Service du soir", "En coupure", "Pour un banquet", "Pour la saison", "CDD 3 mois"
@@ -153,10 +169,19 @@ function paintOfficeObject(top, { rows, type }, length, showTitle, details) {
     label = "#dfecfa";
   }
 
+  const titleHeight = rows.length * 17 + 10;
+  const labelHeight = titleHeight + (details.length ? details.length * 14 + 5 : 0);
+  const artDepth = showTitle ? labelHeight + 12 : 9;
+  const [main, accent, pixels] = JOB_ART[JOBS.indexOf(rows)] ?? JOB_ART[0];
+  panel(23, artDepth, 54, 53, "#1c2a26");
+  panel(25, artDepth + 2, 50, 49, "#33423a");
+  const artY = top ? edge - artDepth - 47 : edge + artDepth + 6;
+  pixels.forEach((row, y) => [...row].forEach((pixel, x) => {
+    if (pixel !== ".") block(30 + x * 4.5, artY + y * 4.5, 4.5, 4.5, pixel === "#" ? main : accent);
+  }));
+
   // Keep the entire label on the visible part of the obstacle.
   if (showTitle) {
-    const titleHeight = rows.length * 17 + 10;
-    const labelHeight = titleHeight + (details.length ? details.length * 14 + 5 : 0);
     const labelTop = top ? edge - 7 - labelHeight : edge + 7;
     panel(7, 7, 86, labelHeight, label);
     g.fillStyle = ink;

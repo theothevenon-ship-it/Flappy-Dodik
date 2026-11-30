@@ -154,26 +154,6 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
 }
 .toast strong { color: var(--gold); }
 .toast[data-alert="true"] { border-color: #e48d72; color: #ffcebd; }
-.toast[data-message="true"] {
-  display: grid;
-  justify-content: start;
-  gap: 3px;
-  inset-inline: auto var(--side);
-  transform: none;
-  width: min(250px, 67%);
-  background: #102925f7;
-  border-color: #9ab999;
-  color: #fff3d4;
-  text-align: left;
-}
-.toast[data-message="true"] #sender { color: #bad6a9; }
-.toast[data-message="true"] #notice {
-  font: 600 .82rem/1.35 system-ui, sans-serif;
-  letter-spacing: normal;
-  text-transform: none;
-  overflow-wrap: anywhere;
-}
-.toast[data-message="true"] #credit { display: none; }
 .result {
   position: absolute; inset: 0; display: grid; place-items: center;
   padding: calc(var(--top) + 46px) var(--side) calc(var(--bottom) + 32px);
@@ -243,3 +223,80 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
 #shield-status { grid-column: 2; grid-row: 1; justify-self: end; color: #f7de8a; }
 #next-role { grid-column: 1; grid-row: 2; }
 #next-detail { grid-column: 2; grid-row: 2; }
+
+/* Incoming messages use a blue bubble within the game's pixel-art frame. */
+.toast[data-message="true"] {
+  display: grid;
+  justify-content: stretch;
+  inset-inline: auto var(--side);
+  transform: none;
+  text-align: left;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: start;
+  gap: 5px 8px;
+  padding: 8px;
+  width: min(278px, 72%);
+  background: #101f30f7;
+  border-color: #709ac5;
+  border-radius: 6px;
+}
+.toast[data-message="true"] #sender {
+  color: #d7edff;
+  align-self: center;
+  font: 800 .76rem/1.1 system-ui, sans-serif;
+  text-transform: none;
+}
+#message-avatar {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  background: #d7edff;
+  color: #13365a;
+  border-radius: 5px;
+  font: 800 .85rem/1 system-ui, sans-serif;
+}
+.toast[data-message="true"] #notice {
+  grid-column: 2;
+  font: 600 .82rem/1.35 system-ui, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  overflow-wrap: anywhere;
+  padding: 6px 9px;
+  background: #155bbb;
+  color: #fff;
+  border-radius: 9px 9px 9px 2px;
+}
+.toast[data-message="true"] #credit { display: none; }
+.toast[data-urgent="true"] { border-color: #ffcb62; }
+
+.home-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.receipt .audit-result {
+  margin: 0 0 9px;
+  color: #6a331c;
+  text-transform: uppercase;
+  font: 800 .72rem/1.2 var(--mono);
+  letter-spacing: .04em;
+}
+#precision-result { font-size: .75rem; color: #644a29; }
+#stamp-book {
+  width: min(360px, calc(100% - 32px));
+  max-height: 85dvh;
+  overflow: auto;
+  padding: 18px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid #bc925e;
+}
+#stamp-book::backdrop { background: #071511bd; }
+#stamp-title { margin: 0 0 12px; font: 700 1.6rem/1 var(--pixel); }
+#stamp-list { padding: 0; margin: 0 0 9px; list-style: none; }
+#stamp-list li { display: grid; gap: 2px; padding: 8px 0; border-top: 1px dashed #81745d; }
+#stamp-list li[data-earned="true"] strong { color: #7e3326; }
+#stamp-list li span { font-size: .78rem; }
+.toast[data-message="true"] #sender::after {
+  content: "iMessage";
+  margin-left: 7px;
+  color: #b6cbe2;
+  font-weight: 500;
+}

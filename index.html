@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=6">
-  <script src="obstacles.js?v=6" defer></script>
-  <script src="game.js?v=7" defer></script>
+  <link rel="stylesheet" href="style.css?v=7">
+  <script src="obstacles.js?v=7" defer></script>
+  <script src="game.js?v=8" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -39,7 +39,7 @@
       <span id="duration">0 mois sans travailler</span>
     </section>
     <div class="toast" id="toast" hidden aria-hidden="true">
-      <strong id="sender" hidden></strong><span id="notice"></span><strong id="credit"></strong>
+      <span id="message-avatar" aria-hidden="true" hidden></span><strong id="sender" hidden></strong><span id="notice"></span><strong id="credit"></strong>
     </div>
 
     <section id="home" class="home" aria-labelledby="title">
@@ -50,7 +50,7 @@
       <img class="hero" src="assets/dodik.png" width="175" height="180" alt="Dodik tenant un poisson">
       <div class="actions">
         <button id="start" class="primary" type="button"><span>JOUER</span><span class="arrow" aria-hidden="true">→</span></button>
-        <button id="daily" class="secondary" type="button">Défi du jour</button>
+        <div class="home-actions"><button id="daily" class="secondary" type="button">Défi du jour</button><button id="stamps" class="secondary" type="button">Tampons</button></div>
         <p class="controls"><span>Touche pour voler</span><span>Espace, ↑ ou clic pour voler</span></p>
       </div>
     </section>
@@ -60,10 +60,12 @@
         <span class="label" id="receipt-label">Situation administrative</span>
         <h2 id="outcome">EMBAUCHÉ !</h2>
         <p id="crash-reason"></p>
+        <p id="audit-result" class="audit-result" hidden>Contrôle classé sans suite</p>
         <div class="receipt-total">
           <span class="label">Argent encaissé</span>
           <strong id="total"></strong>
           <span id="months"></span>
+          <span id="precision-result" hidden></span>
         </div>
         <div class="record"><span id="record-label">Record</span><strong id="record"></strong></div>
         <button id="again" class="primary" type="button"><span>FUIR À NOUVEAU</span><span class="arrow" aria-hidden="true">→</span></button>
@@ -74,6 +76,14 @@
         <p id="share-status" class="share-status" role="status" hidden></p>
       </div>
     </section>
+
+    <dialog id="stamp-book" aria-labelledby="stamp-title">
+      <form method="dialog">
+        <h2 id="stamp-title">Carnet de tampons</h2>
+        <ul id="stamp-list"></ul>
+        <button class="secondary" type="submit">Fermer</button>
+      </form>
+    </dialog>
 
     <footer class="bottom">
       <span id="footer-home">Évitez le retour à l’emploi.</span>
