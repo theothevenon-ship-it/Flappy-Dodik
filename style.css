@@ -266,13 +266,6 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
 .toast[data-message="true"] #credit { display: none; }
 
 .home-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.receipt .audit-result {
-  margin: 0 0 9px;
-  color: #b7d7a8;
-  text-transform: uppercase;
-  font: 800 .72rem/1.2 var(--mono);
-  letter-spacing: .04em;
-}
 #precision-result { font-size: .75rem; color: #e4c284; }
 #stamp-book {
   width: min(360px, calc(100% - 32px));
@@ -586,7 +579,7 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   background: #122727;
   border: 1px solid #7d9186;
 }
-#ranking .rank-note, #rank-empty { font-size: .78rem; }
+#ranking .rank-note { font-size: .78rem; }
 #rank-list { list-style: none; padding: 0; margin: 12px 0; }
 #rank-list li {
   display: grid;
@@ -699,7 +692,6 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
 }
 .difficulty input:checked + .level-face i { opacity: 1; width: 23px; }
 .difficulty input:focus-visible + .level-face { outline: 2px solid #fff3d4; outline-offset: -4px; }
-#police-progress { float: right; color: #fff0bd; }
 
 #brief { border-color: #eabe79; }
 .brief-scene {
@@ -724,67 +716,6 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
 }
 .brief-transfer strong { font: 700 clamp(1.8rem, 9vw, 2.6rem)/1 var(--pixel); color: #ddfca8; }
 #brief .brief-last { margin: 10px 0 13px; }
-#sidegame {
-  width: min(358px, calc(100% - 28px));
-  max-height: 90dvh;
-  overflow-y: auto;
-  padding: 0;
-  border: 1px solid #80a299;
-  border-radius: 6px;
-  background: #142c2b;
-  color: #fff1d2;
-}
-#sidegame::backdrop { background: #071819e8; }
-.side-scene {
-  height: clamp(44px, 12dvh, 85px);
-  border-bottom: 1px solid #849672;
-  background: url("assets/kitchen.webp?v=2") center 51% / cover;
-}
-#sidegame[data-kind="fishing"] .side-scene {
-  background: url("assets/lac.webp") center / cover;
-}
-.side-copy { padding: 14px 15px 15px; }
-#side-title { margin: 0 0 8px; color: #ffdd9b; font: 700 1.65rem/1.1 var(--pixel); }
-#side-instructions { margin: 0 0 12px; font-size: .92rem; }
-#side-play { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
-#side-play button {
-  min-height: 44px;
-  padding: 6px 9px;
-  color: #fff1d2;
-  background: #254641;
-  border: 1px solid #799d91;
-  border-radius: 2px;
-  font-size: .85rem;
-  font-weight: 700;
-}
-#side-play > :only-child, .side-ticket, .fish-track, .fish-track + button { grid-column: 1 / -1; }
-.side-ticket {
-  margin: 0;
-  padding: 8px;
-  border: 1px dashed #c3a97b;
-  color: #ffdfa0;
-  background: #213832;
-  font: 700 .94rem/1.2 var(--mono);
-}
-.fish-track {
-  position: relative;
-  height: 24px;
-  margin: 4px 6px;
-  border: 1px solid #8bd1cc;
-  background: linear-gradient(90deg, #213e4e 0 48%, #9ee1a0 48% 73%, #213e4e 73% 100%);
-}
-.fish-track i {
-  position: absolute;
-  top: 2px;
-  left: 0;
-  width: 7px;
-  height: 18px;
-  margin-left: -3px;
-  border: 1px solid #6c5936;
-  background: #ffd393;
-}
-#side-feedback { margin: 10px 0 12px; color: #d3efba; font-weight: 700; }
-
 #interrupt {
   position: absolute;
   z-index: 7;
@@ -814,4 +745,72 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
 @media (max-height: 580px) {
   #police-scene { height: clamp(100px, 24dvh, 145px); }
   .police-copy { padding-block: 10px 12px; }
+}
+
+.leaderboard-banner {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 5px 9px;
+  align-items: center;
+  border: 1px solid #caab73;
+  border-radius: 4px;
+  background: linear-gradient(110deg, #3e301e, #193630 70%);
+  color: #ffe0a4;
+  text-align: left;
+}
+.leaderboard-cup {
+  width: 23px;
+  height: 23px;
+  justify-self: center;
+  background: #ffd26f;
+  clip-path: polygon(0 13%, 17% 13%, 17% 0, 83% 0, 83% 13%, 100% 13%, 100% 47%, 83% 47%, 83% 56%, 66% 56%, 66% 66%, 58% 66%, 58% 83%, 75% 83%, 75% 100%, 25% 100%, 25% 83%, 42% 83%, 42% 66%, 34% 66%, 34% 56%, 17% 56%, 17% 47%, 0 47%, 0 13%, 9% 22%, 9% 39%, 17% 39%, 17% 22%, 9% 22%, 0 13%, 100% 13%, 91% 22%, 83% 22%, 83% 39%, 91% 39%, 91% 22%, 100% 13%);
+}
+.leaderboard-banner strong {
+  display: block;
+  font: 700 1rem/1.05 var(--pixel);
+}
+#leader-preview {
+  display: block;
+  margin-top: 3px;
+  color: #e6d9bb;
+  font-size: .73rem;
+  overflow-wrap: anywhere;
+}
+.leaderboard-banner .arrow { padding-right: 1px; }
+#rank-status { margin: 8px 0; font-size: .8rem; }
+#rank-list li span:nth-child(2) { overflow-wrap: anywhere; }
+#publish-score {
+  width: min(335px, calc(100% - 28px));
+  padding: 16px;
+  background: #192f2d;
+  color: #f7e6cb;
+  border: 1px solid #9a9174;
+  border-radius: 5px;
+}
+#publish-score::backdrop { background: #050e16e8; }
+#publish-title { margin: 0 0 9px; font: 700 1.55rem/1.08 var(--pixel); }
+#publish-score input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 4px 0 8px;
+  padding: 8px;
+  border: 1px solid #7d9186;
+  background: #122727;
+  color: #fff0d6;
+  font: 400 1rem system-ui, sans-serif;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#publish-score p { font-size: .85rem; }
+.publish-actions { display: flex; gap: 7px; }
+.publish-actions .secondary { padding-inline: 8px; }
+@media (max-height: 590px) {
+  .home .hero { width: min(32vw, 15dvh); }
+  .home .home-actions .secondary { min-height: 32px; }
+  .home .difficulty .level-face { min-height: 49px; }
+  .home .actions { padding-bottom: 0; }
 }

@@ -6,9 +6,10 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=19">
   <script src="obstacles.js?v=11" defer></script>
-  <script src="game.js?v=19" defer></script>
+  <script src="leaderboard.js?v=1" defer></script>
+  <script src="game.js?v=20" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -71,7 +72,11 @@
           <label class="level-hard"><input type="radio" name="level" value="hard"><span class="level-face"><i aria-hidden="true"></i><strong>Difficile</strong><small>Serré</small></span></label>
         </fieldset>
         <button id="start" class="primary" type="button"><span>JOUER</span><span class="arrow" aria-hidden="true">→</span></button>
-        <div class="home-actions"><button id="daily" class="secondary" type="button">Défi du jour</button><button id="leaderboard" class="secondary" type="button">Scores</button><button id="stamps" class="secondary" type="button">Tampons</button></div>
+        <div class="home-actions"><button id="daily" class="secondary" type="button">Défi du jour</button><button id="stamps" class="secondary" type="button">Tampons</button></div>
+        <button id="leaderboard" class="leaderboard-banner" type="button">
+          <span class="leaderboard-cup" aria-hidden="true"></span>
+          <span class="leaderboard-copy"><strong>Classement mondial</strong><small id="leader-preview">Meilleurs scores · Normal</small></span><span class="arrow" aria-hidden="true">→</span>
+        </button>
         <p class="controls"><span>Touche pour voler</span><span>Espace, ↑ ou clic pour voler</span></p>
       </div>
     </section>
@@ -81,7 +86,6 @@
         <span class="label" id="receipt-label"></span>
         <h2 id="outcome">EMBAUCHÉ !</h2>
         <p id="crash-reason"></p>
-        <p id="audit-result" class="audit-result" hidden>Contrôle classé sans suite</p>
         <div class="receipt-total">
           <span class="label">Argent encaissé</span>
           <strong id="total"></strong>
@@ -92,7 +96,7 @@
         <div class="record"><span id="record-label">Record</span><strong id="record"></strong></div>
         <button id="again" class="primary" type="button"><span>FUIR À NOUVEAU</span><span class="arrow" aria-hidden="true">→</span></button>
         <div class="receipt-actions">
-          <button id="menu" class="secondary" type="button">Menu</button><button id="result-board" class="secondary" type="button">Scores</button>
+          <button id="menu" class="secondary" type="button">Menu</button><button id="result-board" class="secondary" type="button">Scores</button><button id="publish-open" class="secondary" type="button" hidden>Publier</button>
           <button id="share" class="secondary" type="button" hidden>Partager</button>
         </div>
         <p id="share-status" class="share-status" role="status" hidden></p>
@@ -121,10 +125,24 @@
         <h2 id="ranking-title">Classements</h2>
         <label for="ranking-level">Difficulté</label>
         <select id="ranking-level"><option value="easy">Facile</option><option value="normal">Normal</option><option value="hard">Difficile</option></select>
-        <p class="rank-note">Meilleures parties libres sur cet appareil.</p>
+        <p class="rank-note">Meilleures parties libres, tous joueurs confondus.</p>
         <ol id="rank-list"></ol>
-        <p id="rank-empty" hidden>Aucune partie dans ce niveau.</p>
+        <p id="rank-status" role="status" hidden></p>
         <button class="secondary" type="submit">Fermer</button>
+      </form>
+    </dialog>
+
+    <dialog id="publish-score" aria-labelledby="publish-title">
+      <form id="publish-form">
+        <h2 id="publish-title">Publier mon score</h2>
+        <p>Ton pseudo et ton score seront visibles par les autres joueurs.</p>
+        <label for="publish-name">Pseudo</label>
+        <input id="publish-name" minlength="2" maxlength="18" required autocomplete="nickname">
+        <p id="publish-status" role="status" hidden></p>
+        <div class="publish-actions">
+          <button id="publish-submit" class="primary" type="submit"><span>PUBLIER</span><span class="arrow" aria-hidden="true">→</span></button>
+          <button id="publish-cancel" class="secondary" type="button">Annuler</button>
+        </div>
       </form>
     </dialog>
 
@@ -133,24 +151,13 @@
         <span class="police-frame"></span><span class="police-frame"></span><span class="police-frame"></span>
       </div>
       <div class="police-copy">
-        <span class="label">Contrôle des stups · L’Arbresle</span><span id="police-progress" class="label" hidden></span>
+        <span class="label">Contrôle des stups · L’Arbresle</span>
         <h2 id="police-title">Vos papiers.</h2>
         <fieldset id="police-answers" hidden>
           <legend id="police-question"></legend>
           <div id="police-options"></div>
         </fieldset>
-        <p id="police-stakes">Trois bonnes réponses doublent les gains. Une erreur, et c’est la garde à vue.</p>
-      </div>
-    </dialog>
-
-    <dialog id="sidegame" aria-labelledby="side-title">
-      <div class="side-scene" aria-hidden="true"></div>
-      <div class="side-copy">
-        <h2 id="side-title"></h2>
-        <p id="side-instructions"></p>
-        <div id="side-play"></div>
-        <p id="side-feedback" role="status" hidden></p>
-        <button id="side-continue" class="primary" type="button" hidden><span>REPRENDRE LE VOL</span><span class="arrow" aria-hidden="true">→</span></button>
+        <p id="police-stakes">Bonne réponse : gains doublés. Mauvaise réponse : garde à vue.</p>
       </div>
     </dialog>
 
