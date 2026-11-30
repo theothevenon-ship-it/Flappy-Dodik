@@ -26,6 +26,15 @@ const TERMS = [
   "Service du soir", "En coupure", "Pour un banquet", "Pour la saison", "CDD 3 mois"
 ];
 const FORMATS = ["ticket", "poster", "clipboard", "classified"];
+function contractFor(offer) {
+  const { rows, detail } = offer;
+  if (detail === "Ce soir" || detail === "Extra samedi" || detail === "Pour un banquet") return "EXTRA";
+  if (detail === "Pour la saison") return "SAISONNIER";
+  if (detail === "1 semaine" || detail === "CDD 3 mois") return "CDD";
+  if (rows === JOBS[1] && detail === "Débutant OK") return "ALTERNANCE";
+  return detail === "Dès lundi" || detail === "Service du soir" || detail === "Motivé et sérieux" ? "CDI" : "CDD";
+}
+
 function makeOfferDrawer(random) {
   let jobDeck = [];
   let previousJob;
@@ -47,7 +56,7 @@ function makeOfferDrawer(random) {
     const formats = phone ? ["phone"] : FORMATS.filter(format => format !== previousFormat);
     const type = formats[Math.floor(random() * formats.length)];
     previousFormat = type;
-    return { ...offer, type };
+    return { ...offer, type, contract: contractFor(offer) };
   };
 }
 
@@ -61,11 +70,12 @@ const artScale = 2;
 
 function drawOfficeObject(ctx, x, edge, limit, top, variant) {
   const available = Math.abs(edge - limit);
-  const showTitle = available >= variant.rows.length * 19 + 21;
-  const key = JSON.stringify([variant.rows, variant.type, top, showTitle]);
+  const showTitle = available >= variant.rows.length * 19 + 37;
+  const showContract = available >= 25;
+  const key = JSON.stringify([variant.rows, variant.type, variant.contract, top, showTitle, showContract]);
   if (!officeArt.has(key)) {
     if (officeArt.size >= 12) officeArt.delete(officeArt.keys().next().value);
-    officeArt.set(key, paintOfficeObject(top, variant, capLength, showTitle));
+    officeArt.set(key, paintOfficeObject(top, variant, capLength, showTitle, showContract));
   }
   const art = officeArt.get(key);
   const left = Math.round(x) - artPadding;
@@ -79,7 +89,7 @@ function drawOfficeObject(ctx, x, edge, limit, top, variant) {
   ctx.drawImage(art, left, start - artPadding, artWidth, capLength + artPadding * 2);
 }
 
-function paintOfficeObject(top, { rows, type }, length, showTitle) {
+function paintOfficeObject(top, { rows, type, contract = "CDD" }, length, showTitle, showContract = true) {
   const surface = document.createElement("canvas");
   surface.width = artWidth * artScale;
   surface.height = (length + artPadding * 2) * artScale;
@@ -112,7 +122,8 @@ function paintOfficeObject(top, { rows, type }, length, showTitle) {
   }
 
   const labelHeight = rows.length * 19 + 12;
-  const artDepth = showTitle ? labelHeight + 10 : 9;
+  const roleDepth = 23;
+  const artDepth = showTitle ? labelHeight + roleDepth + 4 : showContract ? roleDepth + 4 : 9;
   const [main, accent, pixels] = JOB_ART[JOBS.indexOf(rows)] ?? JOB_ART[0];
   let label;
   let ink;
@@ -216,9 +227,9 @@ function paintOfficeObject(top, { rows, type }, length, showTitle) {
 
   // Keep the entire label on the visible part of the obstacle.
   if (showTitle) {
-    const labelTop = top ? edge - 7 - labelHeight : edge + 7;
-    panel(6, 6, 88, labelHeight + 2, rim);
-    panel(8, 7, 84, labelHeight, label);
+    const labelTop = top ? edge - roleDepth - labelHeight : edge + roleDepth;
+    panel(6, roleDepth - 1, 88, labelHeight + 2, rim);
+    panel(8, roleDepth, 84, labelHeight, label);
     g.fillStyle = ink;
     g.textAlign = "center";
     g.textBaseline = "middle";
@@ -230,6 +241,15 @@ function paintOfficeObject(top, { rows, type }, length, showTitle) {
       g.fillText(row, 50, labelTop + 15 + i * 19, 84);
     });
 
+  }
+
+  if (showContract) {
+    panel(6, 6, 88, 16, rim);
+    g.font = "800 11px system-ui";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillStyle = "#fff4d8";
+    g.fillText(contract, 50, edge + (top ? -14 : 14), 82);
   }
 
   // The bright edge remains the boundary of the collision opening.

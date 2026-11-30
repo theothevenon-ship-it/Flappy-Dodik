@@ -403,17 +403,6 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   .receipt .record { margin-block: 7px; }
 }
 
-#wealth-hud {
-  max-width: min(390px, calc(100vw - 42px));
-  min-height: 1.8rem;
-  display: grid;
-  place-items: center;
-  font-size: clamp(1.02rem, 5vw, 1.52rem);
-  line-height: 1.06;
-  color: #d7edaa;
-  text-align: center;
-  text-wrap: balance;
-}
 #pickup {
   position: absolute;
   z-index: 6;
@@ -463,3 +452,19 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes pickup-timer { to { transform: scaleX(0); } }
+
+#brief {
+  width: min(360px, calc(100% - 32px));
+  padding: 18px;
+  color: #fff3d4;
+  background: #102925;
+  border: 2px solid #e8ba74;
+}
+#brief::backdrop { background: #071511d4; }
+#brief-title { margin: 0 0 9px; color: #ffd28e; font: 700 1.65rem/1 var(--pixel); }
+#brief p, #brief dd { font: 500 .85rem/1.35 system-ui, sans-serif; }
+#brief p { margin: 0 0 12px; }
+#brief dl { margin: 0 0 12px; }
+#brief dl div { display: grid; grid-template-columns: 90px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid #647c65; }
+#brief dt { font: 700 .88rem/1.25 var(--pixel); color: #ffd28e; }
+#brief dd { margin: 0; }

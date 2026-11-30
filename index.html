@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=11">
-  <script src="obstacles.js?v=9" defer></script>
-  <script src="game.js?v=12" defer></script>
+  <link rel="stylesheet" href="style.css?v=12">
+  <script src="obstacles.js?v=10" defer></script>
+  <script src="game.js?v=13" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -35,8 +35,8 @@
     </header>
 
     <section class="hud" id="hud" hidden aria-label="Résultat en cours">
-      <span class="label" id="hud-label">Argent encaissé</span>
-      <strong id="money">0 €</strong><strong id="wealth-hud" hidden></strong>
+      <span class="label">Argent encaissé</span>
+      <strong id="money">0 €</strong>
       <span id="duration">0 mois sans travailler</span>
     </section>
     <div class="toast" id="toast" hidden aria-hidden="true">
@@ -88,6 +88,17 @@
         <p id="share-status" class="share-status" role="status" hidden></p>
       </div>
     </section>
+
+    <dialog id="brief" aria-labelledby="brief-title">
+      <h2 id="brief-title">Avant de décoller</h2>
+      <p>Touche l’écran, clique ou appuie sur Espace pour voler. Évite les contrats, même quand les blocs bougent.</p>
+      <dl>
+        <div><dt>Poisson</dt><dd>Absorbe un contrat.</dd></div>
+        <div><dt>Jeton Fortnite</dt><dd>Traverse les blocs pendant 6 s.</dd></div>
+        <div><dt>Peugeot 206</dt><dd>Accélère et raccourcit les sauts pendant 8 s.</dd></div>
+      </dl>
+      <button id="takeoff" class="primary" type="button" autofocus><span>DÉCOLLER</span><span class="arrow" aria-hidden="true">→</span></button>
+    </dialog>
 
     <dialog id="stamp-book" aria-labelledby="stamp-title">
       <form method="dialog">

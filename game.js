@@ -130,10 +130,11 @@ let shield = false;
 let deflection;
 let godUntil = 0;
 let turboUntil = 0;
-let possession = null;
-let pendingPossessions = [];
-let wealthUntil = 0;
-let nextWealthAt = 0;
+const brief = byId("brief");
+let briefSeen = false;
+let briefDaily = false;
+const carArt = new Image();
+carArt.src = "assets/peugeot-206.webp";
 let pickupRemaining = 0;
 const pickup = byId("pickup");
 const pickupArt = byId("pickup-art").getContext("2d");
@@ -252,7 +253,9 @@ function resize() {
     for (const obstacle of obstacles) {
       obstacle.x += shift;
       obstacle.gap = Math.min(obstacle.gap, nextFloor - nextCeiling - 45);
-      obstacle.center = clamp(reflow(obstacle.center),
+      obstacle.baseCenter = reflow(obstacle.baseCenter ?? obstacle.center);
+      if (obstacle.motion) setObstacleCenter(obstacle, nextCeiling, nextFloor);
+      else obstacle.center = clamp(obstacle.baseCenter,
         nextCeiling + obstacle.gap / 2 + 18, nextFloor - obstacle.gap / 2 - 18);
     }
     opening = reflow(opening);
@@ -320,12 +323,8 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
   shield = false;
   deflection = undefined;
   godUntil = turboUntil = 0;
-  possession = null;
-  pendingPossessions = [];
-  wealthUntil = nextWealthAt = 0;
   pickupRemaining = 0;
   pickup.hidden = true;
-  showWealth(null);
   updateGodStatus();
   hiredFor = undefined;
   precision = 0;
@@ -351,7 +350,7 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
 function flap() {
   if (pickupRemaining > 0) return;
   if (mode !== "playing") {
-    play();
+    launch(mode === "home" ? Boolean(linkedDay) : Boolean(challengeDay));
     return;
   }
   player.v = elapsed < turboUntil ? TURBO_IMPULSE : IMPULSE;
@@ -359,14 +358,14 @@ function flap() {
 }
 
 game.addEventListener("pointerdown", event => {
-  if (stampBook.open || !event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
+  if (brief.open || stampBook.open || !event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
   if (mode === "home" || mode === "playing") {
     event.preventDefault();
     flap();
   }
 });
-start.addEventListener("click", () => play(Boolean(linkedDay)));
-byId("daily").addEventListener("click", () => play(!linkedDay));
+start.addEventListener("click", () => launch(Boolean(linkedDay)));
+byId("daily").addEventListener("click", () => launch(!linkedDay));
 again.addEventListener("click", () => play());
 byId("menu").addEventListener("click", () => {
   setMode("home");
@@ -377,7 +376,7 @@ if (linkedDay) {
   byId("daily").textContent = "Partie libre";
 }
 window.addEventListener("keydown", event => {
-  if (stampBook.open || (event.code !== "Space" && event.code !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (brief.open || stampBook.open || (event.code !== "Space" && event.code !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.code === "Space" && (event.target === sound || (mode !== "playing" && event.target instanceof HTMLButtonElement))) return;
   event.preventDefault();
   if (!event.repeat) flap();
@@ -413,7 +412,8 @@ function updateNextOffer() {
   byId("next-role").textContent = next ? next.rows.join(" ") : "Aucune offre";
   byId("next-detail").textContent = next?.detail ?? "";
   const audit = obstacle?.audit;
-  game.querySelector(".offer-heading").textContent = audit ? `Contrôle du chef · ${audit}/3` : "À éviter";
+  game.querySelector(".offer-heading").textContent = audit ? `Contrôle du chef · ${audit}/3`
+    : obstacle?.motion ? "Obstacle mobile" : "À éviter";
 }
 
 function cleared(obstacle) {
@@ -427,15 +427,6 @@ function cleared(obstacle) {
     unlockStamp("close");
   }
   if (obstacle.audit) auditCleared++;
-  const total = earnings();
-  for (const item of POSSESSIONS) {
-    if (item[0] > total) break;
-    if (item[0] > (possession?.[0] ?? 0)) {
-      possession = item;
-      pendingPossessions.push(item);
-      nextWealthAt = Math.min(nextWealthAt, elapsed + .2);
-    }
-  }
   updateRecord();
   showScore();
   const level = PHASE_MONTHS.filter(month => score >= month).length - 1;
@@ -461,34 +452,36 @@ function cleared(obstacle) {
   }
 }
 
-function showWealth(item) {
-  const wealth = byId("wealth-hud");
-  byId("hud-label").textContent = item ? "Patrimoine estimé" : "Argent encaissé";
-  money.hidden = Boolean(item);
-  wealth.hidden = !item;
-  wealth.textContent = item?.[1] ?? "";
-  const visible = item ? wealth : money;
-  if (mode === "playing" && !motion.matches && visible.animate) {
-    visible.animate([{opacity: 0, transform: "translateY(7px) scale(.93)"},
-      {opacity: 1, transform: "translateY(0) scale(1)"}], {duration: 260, easing: "ease-out"});
+function launch(daily) {
+  if (briefSeen || mode !== "home") {
+    play(daily);
+    return;
   }
+  briefDaily = daily;
+  if (!brief.open) brief.showModal();
 }
 
-function updateWealth() {
-  if (wealthUntil && elapsed >= wealthUntil) {
-    wealthUntil = 0;
-    showWealth(null);
-  }
-  if (!wealthUntil && possession && elapsed >= nextWealthAt) {
-    const item = pendingPossessions.shift() ?? possession;
-    showWealth(item);
-    wealthUntil = elapsed + 2.8;
-    nextWealthAt = elapsed + (pendingPossessions.length ? 6 : 12);
-  }
+byId("takeoff").addEventListener("click", () => {
+  briefSeen = true;
+  brief.close();
+  play(briefDaily);
+});
+
+function setObstacleCenter(obstacle, low, high) {
+  const lower = low + obstacle.gap / 2 + 18;
+  const upper = high - obstacle.gap / 2 - 18;
+  const range = obstacle.motion
+    ? Math.min(obstacle.motion, Math.max(0, (upper - lower) / 2))
+    : 0;
+  const base = clamp(obstacle.baseCenter, lower + range, upper - range);
+  const phase = (elapsed - obstacle.bornAt) * 2.45;
+  obstacle.center = base + range * Math.sin(phase) * obstacle.direction;
 }
 
 function spawn(speed, difficulty) {
   const audit = spawned >= 6 && spawned < 9 ? spawned - 5 : 0;
+  const moving = spawned >= 9 && (spawned % 2 === 1 || spawned >= 15);
+  const motionRange = moving ? Math.min(50, 23 + (spawned - 9) * 2) : 0;
   const gap = Math.min(218 - 63 * difficulty - (audit ? 14 : 0), floor - ceiling - 45);
   if (spawned === 5) {
     notice("Passe me voir. J’ai trois postes pour toi.", "", false, "Le chef");
@@ -500,10 +493,13 @@ function spawn(speed, difficulty) {
   const late = spawned >= 3 && !rareLast && offerRandom() < .045 + difficulty * .3;
   const variant = drawOffer(late);
   rareLast = late;
-  obstacles.push({
-    x: viewWidth + 10, center: opening, gap, variant, passed: false,
+  const obstacle = {
+    x: viewWidth + 10, baseCenter: opening, center: opening, gap, variant, passed: false,
+    bornAt: elapsed, motion: motionRange, direction: spawned % 4 < 2 ? 1 : -1,
     bonus: ++spawned === bonusAt, token: spawned % 8 === 3, car: spawned % 12 === 2, deflected: false, clearance: Infinity, audit
-  });
+  };
+  if (obstacle.motion) setObstacleCenter(obstacle, ceiling, floor);
+  obstacles.push(obstacle);
   updateNextOffer();
   // Distance sets the spacing even as the horizontal speed increases.
   spawnIn = (292 - difficulty * 44) / speed;
@@ -604,6 +600,8 @@ function finish() {
   byId("total").textContent = amount(earnings());
   byId("months").textContent = duration(score);
   byId("record").textContent = amount(best.amount);
+  const total = earnings();
+  const possession = POSSESSIONS.reduce((latest, item) => item[0] <= total ? item : latest, null);
   byId("possession-result").hidden = !possession;
   byId("possession-value").textContent = possession?.[1] ?? "";
   setMode("result");
@@ -661,6 +659,7 @@ function update(dt) {
   const fishY = player.y + 14 * cos;
   for (const obstacle of obstacles) {
     obstacle.x -= speed * dt;
+    if (obstacle.motion) setObstacleCenter(obstacle, ceiling, floor);
     const left = obstacle.x + 2;
     const right = obstacle.x + obstacleWidth - 2;
     const top = obstacle.center - obstacle.gap / 2;
@@ -719,7 +718,6 @@ function update(dt) {
   while (obstacles[0]?.x < -obstacleWidth - 10) obstacles.shift();
 
   if (elapsed > toastUntil && !toast.hidden) toast.hidden = true;
-  updateWealth();
   if (elapsed >= eventAt && elapsed > toastUntil + 2) {
     if (nextEventIsMessage) {
       const [sender, message] = MESSAGES[messageIndex];
@@ -859,67 +857,20 @@ function drawCar(x, y, scale = 1, surface = ctx, driver = false) {
   surface.save();
   surface.translate(Math.round(x), Math.round(y));
   surface.scale(scale, scale);
-
-  // The compact hatchback's raked bonnet, roofline and climbing rear lamps.
-  surface.fillStyle = "#211e2c";
-  surface.beginPath();
-  [[-36, 7], [-35, -6], [-28, -10], [-23, -19], [-13, -23], [5, -23],
-    [13, -18], [21, -11], [31, -8], [37, -2], [38, 7], [33, 12], [-30, 12]]
-    .forEach(([px, py], i) => { if (i) surface.lineTo(px, py); else surface.moveTo(px, py); });
-  surface.closePath();
-  surface.fill();
-  surface.fillStyle = "#8c263c";
-  surface.fillRect(-33, -5, 68, 13);
-  surface.fillRect(-28, 8, 59, 3);
-  surface.fillStyle = "#d94e54";
-  surface.fillRect(-30, -8, 50, 9);
-  surface.fillRect(18, -9, 12, 8);
-  surface.fillRect(29, -5, 5, 7);
-  surface.fillRect(-21, -17, 26, 11);
-  surface.fillRect(-16, -21, 21, 4);
-  surface.fillRect(5, -18, 8, 10);
-  surface.fillStyle = "#eb8670";
-  surface.fillRect(-23, -7, 44, 2);
-  surface.fillRect(-16, -20, 20, 2);
-  surface.fillRect(20, -8, 10, 2);
-  surface.fillStyle = "#243853";
-  surface.fillRect(-21, -16, 13, 8);
-  surface.fillRect(-6, -17, 14, 8);
-  surface.fillRect(8, -14, 8, 6);
-  surface.fillStyle = "#80aeca";
-  surface.fillRect(-19, -15, 9, 2);
-  surface.fillRect(-4, -16, 11, 2);
-  surface.fillRect(9, -13, 3, 5);
-  surface.fillStyle = "#612e42";
-  surface.fillRect(-4, 0, 1, 7);
-  surface.fillRect(-1, -3, 5, 2);
-  surface.fillRect(-31, 5, 63, 2);
-  surface.fillStyle = "#ee784b";
-  surface.fillRect(-31, -7, 4, 8);
-  surface.fillRect(-29, -2, 4, 2);
-  surface.fillStyle = "#fff2bc";
-  surface.fillRect(22, -6, 9, 3);
-  surface.fillRect(26, -3, 7, 2);
-  surface.fillStyle = "#303142";
-  surface.fillRect(30, 1, 6, 4);
-  surface.fillStyle = "#d0d5c6";
-  surface.fillRect(29, 4, 5, 2);
-  for (const wheel of [-20, 21]) {
-    surface.fillStyle = "#192028";
-    surface.fillRect(wheel - 7, 3, 14, 12);
-    surface.fillRect(wheel - 5, 1, 10, 16);
-    surface.fillStyle = "#6b7787";
-    surface.fillRect(wheel - 4, 5, 8, 8);
-    surface.fillStyle = "#d1d8d0";
-    surface.fillRect(wheel - 2, 6, 4, 6);
-    surface.fillRect(wheel - 3, 8, 6, 2);
+  surface.imageSmoothingEnabled = false;
+  if (carArt.naturalWidth) {
+    surface.drawImage(carArt, -40, -21, 80, 36);
+  } else {
+    surface.fillStyle = "#b5bec6";
+    surface.fillRect(-36, -4, 72, 12);
+    surface.fillRect(-21, -16, 37, 13);
+    surface.fillStyle = "#29343a";
+    surface.fillRect(-22, 5, 11, 11);
+    surface.fillRect(15, 5, 11, 11);
   }
   if (driver && sprite.naturalWidth) {
-    surface.imageSmoothingEnabled = false;
-    surface.drawImage(sprite, 20, 0, 120, 115, -18, -33, 25, 24);
-    surface.drawImage(sprite, 0, 124, 175, 36, -4, -13, 32, 7);
-    surface.fillStyle = "#ed8670";
-    surface.fillRect(-19, -8, 28, 2);
+    surface.drawImage(sprite, 20, 0, 120, 115, -8, -28, 23, 22);
+    surface.drawImage(sprite, 0, 124, 175, 36, 1, -8, 29, 6);
   }
   surface.restore();
 }
