@@ -35,11 +35,11 @@ button:focus-visible { outline: 2px solid #fff3d4; outline-offset: 4px; }
 .kitchen, .room, .shade, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .kitchen { overflow: hidden; }
 .room { inset: -2%; width: 104%; height: 104%; background: center / cover no-repeat; transform: translateX(var(--drift, 0px)); }
-.room-open { background-image: url("assets/kitchen.webp"); }
+.room-open { background-image: url("assets/kitchen.webp?v=2"); }
 .room:not(.room-open) { opacity: 0; transition: opacity 1s ease; }
-[data-assets-ready] .room-liquidation { background-image: url("assets/liquidation.webp"); }
-[data-assets-ready] .room-dust { background-image: url("assets/dust.webp"); }
-[data-assets-ready] .room-sale { background-image: url("assets/sale.webp"); }
+[data-assets-ready] .room-liquidation { background-image: url("assets/liquidation.webp?v=2"); }
+[data-assets-ready] .room-dust { background-image: url("assets/dust.webp?v=2"); }
+[data-assets-ready] .room-sale { background-image: url("assets/sale.webp?v=2"); }
 [data-phase="1"] .room-liquidation,
 [data-phase="2"] .room-dust,
 [data-phase="3"] .room-sale { opacity: 1; }
