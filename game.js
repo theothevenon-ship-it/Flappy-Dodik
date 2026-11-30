@@ -135,15 +135,19 @@ let opening;
 let spawnIn = 0;
 let flash = 0;
 let eventAt = 0;
-let nextEventIsMessage = true;
+let messageAt = 0;
 let messageIndex = 0;
+try {
+  const saved = Number(localStorage.getItem("flappy-dodik-next-message"));
+  if (Number.isInteger(saved) && saved >= 0 && saved < MESSAGES.length) messageIndex = saved;
+} catch {}
 let toastUntil = 0;
 let nextNoticeAt = 0;
 let queuedStory = null;
 let crashedAt = 0;
 let rareLast = false;
 let soundEnabled = false;
-let interruptAt = Infinity;
+let interruptPending = false;
 let interruptRemaining = 0;
 let interruptFrame = -1;
 let audioContext;
@@ -544,8 +548,8 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
   pickupRemaining = 0;
   interruptRemaining = 0;
   interrupt.hidden = true;
-  interruptAt = !challengeDay && Math.random() < .32 ? 10 + Math.random() * 15 : Infinity;
-  if (Number.isFinite(interruptAt) && !interruptArt.hasAttribute("src")) {
+  interruptPending = !challengeDay;
+  if (interruptPending && !interruptArt.hasAttribute("src")) {
     interruptArt.src = "assets/interrupt.webp";
   }
   pickup.hidden = true;
@@ -559,8 +563,8 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
   spawnIn = 0;
   toastUntil = nextNoticeAt = 0;
   queuedStory = null;
-  eventAt = 11 + Math.random() * 4;
-  nextEventIsMessage = true;
+  messageAt = 1.25;
+  eventAt = 15 + Math.random() * 4;
   rareLast = false;
   obstacles = [];
   particles = [];
@@ -630,10 +634,13 @@ function notice(message, credit = "", alert = false, sender = "") {
   nextNoticeAt = toastUntil + 6;
 }
 
-function canNotify() {
-  if (!toast.hidden || elapsed < nextNoticeAt || elapsed < godUntil || elapsed < turboUntil || pickupRemaining) return false;
+function canNotify(priority = false) {
+  if (!toast.hidden || elapsed < godUntil || elapsed < turboUntil || pickupRemaining) return false;
+  if (!priority && elapsed < nextNoticeAt) return false;
+  const lane = playerX();
+  const distance = priority ? 80 : 230;
   return !obstacles.some(obstacle => (obstacle.car || obstacle.bonus || obstacle.token || obstacle.police)
-    && obstacle.x + 50 >= playerX() - 15 && obstacle.x + 50 < playerX() + 230);
+    && obstacle.x + 50 >= lane - 15 && obstacle.x + 50 < lane + distance);
 }
 
 function updateNextOffer() {
@@ -659,7 +666,7 @@ function cleared(obstacle) {
   showScore();
   const level = PHASE_MONTHS.filter(month => score >= month).length - 1;
   if (level !== phase) setPhase(level);
-  const availableNotice = canNotify();
+  const availableNotice = elapsed < messageAt && !(interruptPending && score >= 2) && canNotify();
   if (close && availableNotice) {
     notice("Prime de justesse", "+" + amount(PRECISION_BONUS));
   } else if ((score === 1 || PHASE_MONTHS.includes(score))
@@ -970,23 +977,22 @@ function update(dt) {
 
   if (elapsed > toastUntil && !toast.hidden) toast.hidden = true;
   if (queuedStory && elapsed >= queuedStory.expires) queuedStory = null;
-  if (!queuedStory && score >= 2 && elapsed >= interruptAt && interruptArt.naturalWidth && canNotify()) {
+  if (interruptPending && score >= 2 && interruptArt.naturalWidth && canNotify(true)) {
     startInterrupt();
     return;
   }
-  if (queuedStory && canNotify()) {
+  if (elapsed >= messageAt && canNotify(true)) {
+    const [sender, message] = MESSAGES[messageIndex];
+    messageIndex = (messageIndex + 1) % MESSAGES.length;
+    try { localStorage.setItem("flappy-dodik-next-message", messageIndex); } catch {}
+    notice(message, "", false, sender);
+    messageAt = elapsed + 13;
+  } else if (queuedStory && canNotify()) {
     notice(...queuedStory.args);
     queuedStory = null;
   } else if (elapsed >= eventAt && canNotify()) {
-    if (nextEventIsMessage) {
-      const [sender, message] = MESSAGES[messageIndex];
-      messageIndex = (messageIndex + 1) % MESSAGES.length;
-      notice(message, "", false, sender);
-    } else {
-      const alert = score >= 3 && Math.random() < .24 + difficulty * .68;
-      notice(pick(alert ? ALERTS : UPDATES), "", alert);
-    }
-    nextEventIsMessage = !nextEventIsMessage;
+    const alert = score >= 3 && Math.random() < .24 + difficulty * .68;
+    notice(pick(alert ? ALERTS : UPDATES), "", alert);
     eventAt = elapsed + 12 + Math.random() * 5;
   }
 
@@ -1383,10 +1389,11 @@ function showInterruptFrame() {
 }
 
 function startInterrupt() {
-  interruptAt = Infinity;
+  interruptPending = false;
   interruptRemaining = INTERRUPT_SECONDS;
   interruptFrame = -1;
   nextNoticeAt = Math.max(nextNoticeAt, elapsed + 5);
+  messageAt = Math.max(messageAt, elapsed + 2);
   showInterruptFrame();
   interrupt.hidden = false;
   syncSoundtrack();
