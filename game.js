@@ -7,8 +7,17 @@ const STEP = 1 / 120;
 const PHASE_MONTHS = [0, 3, 7, 12];
 const PHASE_NAMES = ["Restaurant fermé", "Liquidation en cours", "Dossier toujours en cours", "Matériel en vente"];
 const CREDITS = ["Salaire versé", "Nouveau mois validé", "La liquidation continue", "Personne n’a posé de question"];
-const UPDATES = ["Aucun mail depuis 23 jours", "Le mandataire existe toujours", "Situation inchangée", "Dossier toujours en cours"];
+const UPDATES = [
+  "Aucun mail depuis 23 jours", "Le mandataire existe toujours", "Situation inchangée",
+  "Dossier toujours en cours", "Le groupe du resto est encore actif", "Le planning est toujours vide"
+];
 const ALERTS = ["Quelqu’un a consulté ton LinkedIn", "Ton CV a été transmis", "Un restaurateur veut te parler", "Appel manqué — RH", "Entretien demain 9 h"];
+const MESSAGES = [
+  ["Carla", "C’est qui cette meuf ?"],
+  ["Bab", "passe à la maiz en fumer un stuv"],
+  ["Thev", "pêche au lac cet aprem on tente 10 lignes à carpe"],
+  ["Thib", "je viens me prendre un pied bouche par un kangourou brassaaannnt"]
+];
 const STORAGE_KEY = "flappy-dodik-record";
 const currency = new Intl.NumberFormat("fr-FR");
 const amount = value => currency.format(value) + "\u00a0€";
@@ -52,6 +61,8 @@ let opening;
 let spawnIn = 0;
 let flash = 0;
 let eventAt = 0;
+let nextEventIsMessage = true;
+let messageIndex = 0;
 let toastUntil = 0;
 let crashedAt = 0;
 let rareLast = false;
@@ -196,7 +207,8 @@ function play() {
   opening = player.y - 5;
   spawnIn = 0;
   toastUntil = 0;
-  eventAt = 12 + Math.random() * 5;
+  eventAt = 6 + Math.random() * 3;
+  nextEventIsMessage = true;
   rareLast = false;
   obstacles = [];
   particles = [];
@@ -235,12 +247,16 @@ window.addEventListener("keydown", event => {
 function playerLane(width) { return Math.min(115, width * .26); }
 function playerX() { return playerLane(viewWidth); }
 
-function notice(message, credit = "", alert = false) {
+function notice(message, credit = "", alert = false, sender = "") {
   byId("notice").textContent = message;
   byId("credit").textContent = credit;
+  const senderLabel = byId("sender");
+  senderLabel.textContent = sender;
+  senderLabel.hidden = !sender;
+  toast.dataset.message = Boolean(sender);
   toast.dataset.alert = alert;
   toast.hidden = false;
-  toastUntil = elapsed + 1.65;
+  toastUntil = elapsed + (sender ? 4.1 : 1.65);
 }
 
 function cleared(obstacle) {
@@ -250,7 +266,8 @@ function cleared(obstacle) {
   showScore();
   const level = PHASE_MONTHS.filter(month => score >= month).length - 1;
   if (level !== phase) setPhase(level);
-  if (score === 1 || score % 4 === 0 || PHASE_MONTHS.includes(score)) {
+  if ((score === 1 || score % 4 === 0 || PHASE_MONTHS.includes(score))
+      && (toast.hidden || toast.dataset.message !== "true")) {
     const headline = score === 1 ? CREDITS[0] : score === 3 || score === 12 ? CREDITS[2] : pick(CREDITS);
     notice(headline, "+" + amount(MONTHLY_SALARY));
   }
@@ -345,9 +362,16 @@ function update(dt) {
 
   if (elapsed > toastUntil && !toast.hidden) toast.hidden = true;
   if (elapsed >= eventAt && elapsed > toastUntil + 2) {
-    const alert = score >= 3 && Math.random() < .24 + difficulty * .68;
-    notice(pick(alert ? ALERTS : UPDATES), "", alert);
-    eventAt = elapsed + 16 + Math.random() * 17 - difficulty * 5;
+    if (nextEventIsMessage) {
+      const [sender, message] = MESSAGES[messageIndex];
+      messageIndex = (messageIndex + 1) % MESSAGES.length;
+      notice(message, "", false, sender);
+    } else {
+      const alert = score >= 3 && Math.random() < .24 + difficulty * .68;
+      notice(pick(alert ? ALERTS : UPDATES), "", alert);
+    }
+    nextEventIsMessage = !nextEventIsMessage;
+    eventAt = elapsed + 8 + Math.random() * 5;
   }
 
   for (const particle of particles) {

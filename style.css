@@ -143,6 +143,26 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
 }
 .toast strong { color: var(--gold); }
 .toast[data-alert="true"] { border-color: #e48d72; color: #ffcebd; }
+.toast[data-message="true"] {
+  display: grid;
+  justify-content: start;
+  gap: 3px;
+  inset-inline: auto var(--side);
+  transform: none;
+  width: min(250px, 67%);
+  background: #102925f7;
+  border-color: #9ab999;
+  color: #fff3d4;
+  text-align: left;
+}
+.toast[data-message="true"] #sender { color: #bad6a9; }
+.toast[data-message="true"] #notice {
+  font: 600 .82rem/1.35 system-ui, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.toast[data-message="true"] #credit { display: none; }
 .result {
   position: absolute; inset: 0; display: grid; place-items: center;
   padding: calc(var(--top) + 46px) var(--side) calc(var(--bottom) + 32px);

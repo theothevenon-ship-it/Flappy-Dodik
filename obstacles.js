@@ -42,10 +42,18 @@ const artWidth = obstacleWidth + artPadding * 2;
 const artScale = 2;
 
 function drawOfficeObject(ctx, x, edge, limit, top, variant) {
-  const key = JSON.stringify([variant.rows, variant.detail, variant.type, top]);
+  const available = Math.abs(edge - limit);
+  const titleHeight = variant.rows.length * 17 + 10;
+  const detailBreak = variant.detail.length > 12 ? variant.detail.lastIndexOf(" ", 12) : -1;
+  const details = detailBreak > 0
+    ? [variant.detail.slice(0, detailBreak), variant.detail.slice(detailBreak + 1)]
+    : [variant.detail];
+  const showTitle = available >= titleHeight + 9;
+  const showDetails = available >= titleHeight + details.length * 14 + 14;
+  const key = JSON.stringify([variant.rows, showDetails ? details : [], variant.type, top, showTitle]);
   if (!officeArt.has(key)) {
     if (officeArt.size >= 12) officeArt.delete(officeArt.keys().next().value);
-    officeArt.set(key, paintOfficeObject(top, variant, capLength));
+    officeArt.set(key, paintOfficeObject(top, variant, capLength, showTitle, showDetails ? details : []));
   }
   const art = officeArt.get(key);
   const left = Math.round(x) - artPadding;
@@ -59,7 +67,7 @@ function drawOfficeObject(ctx, x, edge, limit, top, variant) {
   ctx.drawImage(art, left, start - artPadding, artWidth, capLength + artPadding * 2);
 }
 
-function paintOfficeObject(top, { rows, detail, type }, length) {
+function paintOfficeObject(top, { rows, type }, length, showTitle, details) {
   const surface = document.createElement("canvas");
   surface.width = artWidth * artScale;
   surface.height = (length + artPadding * 2) * artScale;
@@ -143,19 +151,27 @@ function paintOfficeObject(top, { rows, detail, type }, length) {
     label = "#dfecfa";
   }
 
-  // The job title stays in large type and the details fit on one separate line.
-  const depth = 7;
-  const labelHeight = rows.length * 17 + 27;
-  panel(7, depth, 86, labelHeight, label);
-  const labelTop = top ? edge - depth - labelHeight : edge + depth;
-  block(13, labelTop + rows.length * 17 + 5, 74, 1, rim);
-  g.fillStyle = ink;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.font = "800 14px system-ui";
-  rows.forEach((row, i) => g.fillText(row, 50, labelTop + 12 + i * 17, 81));
-  g.font = "700 12px system-ui";
-  g.fillText(detail, 50, labelTop + rows.length * 17 + 16, 81);
+  // Keep the entire label on the visible part of the obstacle.
+  if (showTitle) {
+    const titleHeight = rows.length * 17 + 10;
+    const labelHeight = titleHeight + (details.length ? details.length * 14 + 5 : 0);
+    const labelTop = top ? edge - 7 - labelHeight : edge + 7;
+    panel(7, 7, 86, labelHeight, label);
+    g.fillStyle = ink;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    rows.forEach((row, i) => {
+      g.font = "800 14px system-ui";
+      if (g.measureText(row).width > 82) g.font = "800 13px system-ui";
+      g.fillText(row, 50, labelTop + 14 + i * 17);
+    });
+    if (details.length) {
+      block(13, labelTop + titleHeight, 74, 1, rim);
+      g.fillStyle = ink;
+      g.font = "700 12px system-ui";
+      details.forEach((row, i) => g.fillText(row, 50, labelTop + titleHeight + 11 + i * 14));
+    }
+  }
 
   // The bright edge remains the boundary of the collision opening.
   panel(1, 0, 97, 5, rim);
