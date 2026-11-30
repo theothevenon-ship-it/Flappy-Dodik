@@ -103,6 +103,8 @@ const interruptArt = new Image();
 const INTERRUPT_SECONDS = 1.5;
 const money = byId("money");
 const toast = byId("toast");
+const policeResume = byId("police-resume");
+const resumeFlight = byId("resume-flight");
 const eventSparks = byId("event-sparks");
 for (let i = 0; i < 12; i++) {
   const spark = document.createElement("i");
@@ -185,6 +187,7 @@ let briefDaily = false;
 const carArt = new Image();
 carArt.src = "assets/peugeot-206.webp";
 let pickupRemaining = 0;
+let awaitingPoliceResume = false;
 const pickup = byId("pickup");
 const pickupArt = byId("pickup-art").getContext("2d");
 const godStatus = byId("god-status");
@@ -581,7 +584,16 @@ function flap() {
     launch(mode === "home" ? Boolean(linkedDay) : Boolean(challengeDay));
     return;
   }
-  player.v = elapsed < turboUntil ? TURBO_IMPULSE : IMPULSE;
+  const resuming = awaitingPoliceResume;
+  if (resuming) {
+    awaitingPoliceResume = false;
+    policeResume.hidden = true;
+    document.activeElement?.blur();
+    accumulator = 0;
+    previous = 0;
+    notice("Contrôle terminé", "+" + amount(policeBonus));
+  }
+  player.v = elapsed < turboUntil || resuming ? TURBO_IMPULSE : IMPULSE;
   player.kick = 1;
 }
 
@@ -592,6 +604,7 @@ game.addEventListener("pointerdown", event => {
     flap();
   }
 });
+resumeFlight.addEventListener("click", flap);
 start.addEventListener("click", () => launch(Boolean(linkedDay)));
 byId("daily").addEventListener("click", () => launch(!linkedDay));
 again.addEventListener("click", () => play());
@@ -863,7 +876,7 @@ function finish() {
 }
 
 function update(dt) {
-  if (pickupRemaining > 0 || interruptRemaining > 0) return;
+  if (awaitingPoliceResume || pickupRemaining > 0 || interruptRemaining > 0) return;
   if (mode !== "playing" && mode !== "crash") return;
   elapsed += dt;
   player.kick = Math.max(0, player.kick - dt * 7);
@@ -1053,8 +1066,14 @@ function answerInterrogation(index) {
   updateGodStatus();
   accumulator = 0;
   previous = 0;
+  const lane = playerX();
+  const gate = obstacles.find(obstacle => obstacle.x < lane + 45 && obstacle.x + obstacleWidth > lane - 45);
+  player.y = clamp(gate?.center ?? player.y, ceiling + 65, floor - 45);
+  player.v = player.angle = player.kick = 0;
+  awaitingPoliceResume = true;
+  policeResume.hidden = false;
+  resumeFlight.focus({preventScroll: true});
   showScore();
-  notice("Contrôle terminé", "+" + amount(policeBonus));
 }
 
 police.addEventListener("cancel", event => event.preventDefault());
@@ -1425,6 +1444,10 @@ function loop(now) {
       pickup.hidden = true;
       syncSoundtrack();
     }
+    draw();
+    return;
+  }
+  if (awaitingPoliceResume) {
     draw();
     return;
   }

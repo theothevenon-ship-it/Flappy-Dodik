@@ -814,3 +814,17 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   .home .difficulty .level-face { min-height: 49px; }
   .home .actions { padding-bottom: 0; }
 }
+
+#police-resume {
+  position: absolute;
+  z-index: 4;
+  inset-inline: var(--side);
+  bottom: calc(var(--bottom) + 52px);
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+#resume-flight {
+  width: min(100%, 290px);
+  pointer-events: auto;
+}

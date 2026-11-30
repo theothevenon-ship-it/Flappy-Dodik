@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=19">
+  <link rel="stylesheet" href="style.css?v=20">
   <script src="obstacles.js?v=11" defer></script>
   <script src="leaderboard.js?v=1" defer></script>
-  <script src="game.js?v=21" defer></script>
+  <script src="game.js?v=22" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -43,6 +43,10 @@
     <div class="toast" id="toast" hidden aria-hidden="true">
       <div id="event-sparks" aria-hidden="true"></div>
       <span id="message-avatar" aria-hidden="true" hidden></span><strong id="sender" hidden></strong><span id="notice"></span><strong id="credit"></strong><img id="message-photo" src="assets/carla-photo.webp" loading="lazy" alt="Photo jointe par Carla, portrait d’une femme à une terrasse" hidden>
+    </div>
+
+    <div id="police-resume" hidden>
+      <button id="resume-flight" class="primary" type="button"><span>REPRENDRE LE VOL</span><span class="arrow" aria-hidden="true">→</span></button>
     </div>
 
     <div id="pickup" hidden>
