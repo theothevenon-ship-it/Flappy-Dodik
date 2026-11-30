@@ -10,27 +10,29 @@ const TERMS = [
   "Service du soir", "En coupure", "Pour un banquet", "Pour la saison", "CDD 3 mois"
 ];
 const FORMATS = ["ticket", "poster", "clipboard", "classified"];
-let jobDeck = [];
-let previousJob;
-let previousFormat;
+function makeOfferDrawer(random) {
+  let jobDeck = [];
+  let previousJob;
+  let previousFormat;
 
-function drawJobOffer(phone) {
-  if (!jobDeck.length) {
-    jobDeck = JOBS.flatMap((rows, job) => {
-      const details = job === 1 ? [...TERMS, "Motivé et sérieux", "Débutant OK"] : TERMS;
-      return details.map(detail => ({ rows, detail }));
-    });
-  }
-  // Prefer a different role on consecutive offers, even across a deck refill.
-  const alternatives = jobDeck.filter(offer => offer.rows !== previousJob);
-  const choices = alternatives.length ? alternatives : jobDeck;
-  const offer = choices[Math.floor(Math.random() * choices.length)];
-  jobDeck.splice(jobDeck.indexOf(offer), 1);
-  previousJob = offer.rows;
-  const formats = phone ? ["phone"] : FORMATS.filter(format => format !== previousFormat);
-  const type = formats[Math.floor(Math.random() * formats.length)];
-  previousFormat = type;
-  return { ...offer, type };
+  return function drawJobOffer(phone) {
+    if (!jobDeck.length) {
+      jobDeck = JOBS.flatMap((rows, job) => {
+        const details = job === 1 ? [...TERMS, "Motivé et sérieux", "Débutant OK"] : TERMS;
+        return details.map(detail => ({ rows, detail }));
+      });
+    }
+    // Prefer a different role on consecutive offers, even across a deck refill.
+    const alternatives = jobDeck.filter(offer => offer.rows !== previousJob);
+    const choices = alternatives.length ? alternatives : jobDeck;
+    const offer = choices[Math.floor(random() * choices.length)];
+    jobDeck.splice(jobDeck.indexOf(offer), 1);
+    previousJob = offer.rows;
+    const formats = phone ? ["phone"] : FORMATS.filter(format => format !== previousFormat);
+    const type = formats[Math.floor(random() * formats.length)];
+    previousFormat = type;
+    return { ...offer, type };
+  };
 }
 
 const obstacleWidth = 100;

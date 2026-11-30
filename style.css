@@ -91,7 +91,7 @@ canvas { display: block; pointer-events: none; }
   column-gap: 8px;
   line-height: 1.15;
 }
-.offer-heading { grid-column: 1 / -1; color: var(--gold); }
+.offer-heading { grid-column: 1; grid-row: 1; color: var(--gold); }
 #next-role, #next-detail { font-family: system-ui, sans-serif; letter-spacing: normal; }
 #next-role { font-size: .88rem; }
 #next-detail { font-size: .8rem; text-transform: none; text-align: right; }
@@ -226,3 +226,20 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   font-weight: 700;
   font-display: swap;
 }
+
+.secondary {
+  min-height: 44px;
+  padding: 5px 12px;
+  border: 1px solid currentColor;
+  background: #102925ee;
+  color: #fff3d4;
+  font: 700 .9rem/1.1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.actions .secondary { width: 100%; margin-top: 6px; }
+.receipt-actions { display: flex; gap: 8px; margin-top: 7px; }
+.receipt-actions .secondary { flex: 1; background: transparent; color: var(--ink); }
+.receipt .share-status { margin: 8px 0 0; }
+#shield-status { grid-column: 2; grid-row: 1; justify-self: end; color: #f7de8a; }
+#next-role { grid-column: 1; grid-row: 2; }
+#next-detail { grid-column: 2; grid-row: 2; }

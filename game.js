@@ -19,6 +19,23 @@ const MESSAGES = [
   ["Thib", "je viens me prendre un pied bouche par un kangourou brassaaannnt"]
 ];
 const STORAGE_KEY = "flappy-dodik-record";
+const linkedDay = validDay(new URLSearchParams(location.search).get("defi"));
+const freeOffers = makeOfferDrawer(Math.random);
+const today = () => new Date().toISOString().slice(0, 10);
+
+function validDay(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? "")) return "";
+  const day = new Date(value + "T00:00:00Z");
+  return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value ? value : "";
+}
+
+function seededRandom(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
 const currency = new Intl.NumberFormat("fr-FR");
 const amount = value => currency.format(value) + "\u00a0€";
 const duration = value => value + " mois sans travailler";
@@ -68,12 +85,21 @@ let crashedAt = 0;
 let rareLast = false;
 let soundEnabled = false;
 let audioContext;
+let recordKey = STORAGE_KEY;
 let best = readRecord();
+let challengeDay = "";
+let offerRandom = Math.random;
+let drawOffer = freeOffers;
+let spawned = 0;
+let bonusAt = 0;
+let shield = false;
+let deflection;
+let hiredFor;
 
 function readRecord() {
   const clean = number => Number.isSafeInteger(number) && number >= 0 ? number : 0;
   try {
-    const record = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const record = JSON.parse(localStorage.getItem(recordKey));
     return { amount: clean(record?.amount), months: clean(record?.months), score: clean(record?.score) };
   } catch {
     return { amount: 0, months: 0, score: 0 };
@@ -87,7 +113,7 @@ function updateRecord() {
     months: Math.max(best.months, score),
     score: Math.max(best.score, score)
   };
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(best)); } catch {}
+  try { localStorage.setItem(recordKey, JSON.stringify(best)); } catch {}
 }
 
 function tune(notes) {
@@ -180,6 +206,7 @@ function setMode(value) {
   byId("home").hidden = value !== "home";
   hud.hidden = value !== "playing";
   pilot.hidden = value === "home";
+  canvas.hidden = value === "home";
   byId("result").hidden = value !== "result";
   byId("footer-home").hidden = value !== "home";
   byId("next-offer").hidden = value === "home";
@@ -195,13 +222,25 @@ function showScore() {
   }
 }
 
-function play() {
+function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDay)) {
   if (mode === "playing" || mode === "crash" || !layoutReady) return;
   if (!sprite.naturalWidth) {
-    sprite.addEventListener("load", play, { once: true });
+    sprite.addEventListener("load", () => play(daily), { once: true });
     return;
   }
   game.setAttribute("data-assets-ready", "");
+  challengeDay = daily ? linkedDay || today() : "";
+  recordKey = challengeDay ? STORAGE_KEY + "-" + challengeDay : STORAGE_KEY;
+  best = readRecord();
+  const seed = Number(challengeDay.replaceAll("-", ""));
+  offerRandom = daily ? seededRandom(seed) : Math.random;
+  drawOffer = daily ? makeOfferDrawer(seededRandom(seed ^ 0x9e3779b9)) : freeOffers;
+  spawned = 0;
+  bonusAt = 4 + Math.floor(offerRandom() * 5);
+  shield = false;
+  deflection = undefined;
+  hiredFor = undefined;
+  byId("shield-status").hidden = true;
   elapsed = accumulator = score = flash = glide = 0;
   player = { y: ceiling + (floor - ceiling) * .52, v: IMPULSE, kick: 1, angle: -.28 };
   opening = player.y - 5;
@@ -235,8 +274,17 @@ game.addEventListener("pointerdown", event => {
     flap();
   }
 });
-start.addEventListener("click", play);
-again.addEventListener("click", play);
+start.addEventListener("click", () => play(Boolean(linkedDay)));
+byId("daily").addEventListener("click", () => play(!linkedDay));
+again.addEventListener("click", () => play());
+byId("menu").addEventListener("click", () => {
+  setMode("home");
+  start.focus({ preventScroll: true });
+});
+if (linkedDay) {
+  start.firstElementChild.textContent = "JOUER LE DÉFI";
+  byId("daily").textContent = "Partie libre";
+}
 window.addEventListener("keydown", event => {
   if ((event.code !== "Space" && event.code !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.code === "Space" && (event.target === sound || (mode !== "playing" && event.target instanceof HTMLButtonElement))) return;
@@ -289,19 +337,22 @@ function cleared(obstacle) {
 function spawn(speed, difficulty) {
   const gap = Math.min(218 - 63 * difficulty, floor - ceiling - 45);
   const swing = 70 + 27 * difficulty;
-  const first = elapsed < STEP * 2;
-  const offset = first ? 0 : (Math.random() - .5) * 2 * swing;
+  const offset = spawned === 0 ? 0 : (offerRandom() - .5) * 2 * swing;
   opening = clamp(opening + offset, ceiling + gap / 2 + 20, floor - gap / 2 - 20);
-  const late = score >= 2 && !rareLast && Math.random() < .045 + difficulty * .3;
-  const variant = drawJobOffer(late);
+  const late = spawned >= 3 && !rareLast && offerRandom() < .045 + difficulty * .3;
+  const variant = drawOffer(late);
   rareLast = late;
-  obstacles.push({ x: viewWidth + 10, center: opening, gap, variant, passed: false });
+  obstacles.push({
+    x: viewWidth + 10, center: opening, gap, variant, passed: false,
+    bonus: ++spawned === bonusAt, deflected: false
+  });
   updateNextOffer();
   // Distance sets the spacing even as the horizontal speed increases.
   spawnIn = (292 - difficulty * 44) / speed;
 }
 
-function crash() {
+function crash(offer) {
+  hiredFor = offer;
   setMode("crash");
   toast.hidden = true;
   flash = 1;
@@ -309,7 +360,18 @@ function crash() {
   tune([[180, 0, .2, .11], [105, .055, .23, .09]]);
 }
 
+function hiringReason() {
+  if (!hiredFor) return "Atterrissage au bureau des RH.";
+  const title = hiredFor.rows.join(" ").toLocaleLowerCase("fr");
+  return `Embauché comme ${title} · ${hiredFor.detail}`;
+}
+
 function finish() {
+  byId("crash-reason").textContent = hiringReason();
+  byId("receipt-label").textContent = challengeDay ? "Défi du " + challengeDay : "Situation administrative";
+  byId("record-label").textContent = challengeDay ? "Record du défi" : "Record";
+  byId("share").hidden = !challengeDay;
+  byId("share-status").hidden = true;
   byId("total").textContent = amount(score * MONTHLY_SALARY);
   byId("months").textContent = duration(score);
   byId("record").textContent = amount(best.amount);
@@ -334,7 +396,10 @@ function update(dt) {
   const speed = 146 + difficulty * 91;
   glide += speed * dt;
   spawnIn -= dt;
-  if (spawnIn <= 0) spawn(speed, difficulty);
+  if (spawnIn <= 0) {
+    const courseDifficulty = challengeDay ? 1 - Math.exp(-Math.max(0, spawned - 2) / 15) : difficulty;
+    spawn(speed, courseDifficulty);
+  }
 
   player.v = Math.min(545, player.v + GRAVITY * dt);
   player.y += player.v * dt;
@@ -358,11 +423,29 @@ function update(dt) {
     const right = obstacle.x + obstacleWidth - 2;
     const top = obstacle.center - obstacle.gap / 2;
     const bottom = obstacle.center + obstacle.gap / 2;
-    if (hits(headX, headY, 14, left, right, top, bottom)
+    if (obstacle.bonus && Math.hypot(x - (obstacle.x + 50), player.y - obstacle.center) < 33) {
+      obstacle.bonus = false;
+      shield = true;
+      byId("shield-status").hidden = false;
+      notice("Poisson prêt à prendre pour toi");
+      tune([[610, 0, .14, .08], [880, .09, .16, .07]]);
+    }
+    if (!obstacle.deflected && (hits(headX, headY, 14, left, right, top, bottom)
         || hits(fishX - 18 * cos, fishY - 18 * sin, 9, left, right, top, bottom)
-        || hits(fishX + 18 * cos, fishY + 18 * sin, 9, left, right, top, bottom)) {
-      crash();
-      return;
+        || hits(fishX + 18 * cos, fishY + 18 * sin, 9, left, right, top, bottom))) {
+      if (!shield) {
+        crash(obstacle.variant);
+        return;
+      }
+      shield = false;
+      obstacle.deflected = true;
+      deflection = { y: player.y, at: elapsed };
+      byId("shield-status").hidden = true;
+      player.y = obstacle.center;
+      player.v = 0;
+      notice("Le poisson a gobé le contrat");
+      tune([[410, 0, .12, .09], [545, .08, .15, .06]]);
+      break;
     }
     if (!obstacle.passed && right < x - 31) cleared(obstacle);
   }
@@ -396,6 +479,52 @@ function hits(x, y, radius, left, right, top, bottom) {
   if (y < top || y > bottom) return Math.abs(dx) < radius;
   const edgeDistance = Math.min(y - top, bottom - y);
   return dx * dx + edgeDistance * edgeDistance < radius * radius;
+}
+
+byId("share").addEventListener("click", async () => {
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set("defi", challengeDay);
+  const title = "Flappy Dodik · Défi du jour";
+  const result = `${challengeDay} · ${amount(score * MONTHLY_SALARY)} encaissés · ${hiringReason()}`;
+  const status = byId("share-status");
+  try {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, text: result, url: url.href });
+        return;
+      } catch (error) {
+        if (error.name === "AbortError") return;
+      }
+    }
+    await navigator.clipboard.writeText(`${title}\n${result}\n${url.href}`);
+    status.textContent = "Résultat et lien copiés.";
+  } catch {
+    const link = document.createElement("a");
+    link.href = url.href;
+    link.textContent = "Ouvrir le lien du défi";
+    status.replaceChildren(link);
+  }
+  status.hidden = false;
+});
+
+function drawFish(x, y, contract = false) {
+  ctx.fillStyle = "#342c21";
+  ctx.fillRect(x - 15, y - 6, 25, 12);
+  ctx.fillRect(x + 9, y - 10, 7, 20);
+  ctx.fillStyle = "#f4ce69";
+  ctx.fillRect(x - 13, y - 4, 22, 8);
+  ctx.fillRect(x + 8, y - 7, 6, 14);
+  ctx.fillStyle = "#fff2c3";
+  ctx.fillRect(x - 9, y, 14, 3);
+  ctx.fillStyle = "#342c21";
+  ctx.fillRect(x - 10, y - 3, 3, 3);
+  if (contract) {
+    ctx.fillStyle = "#fff1d2";
+    ctx.fillRect(x - 20, y + 1, 10, 13);
+    ctx.fillStyle = "#a44638";
+    ctx.fillRect(x - 18, y + 5, 6, 2);
+    ctx.fillRect(x - 18, y + 9, 6, 2);
+  }
 }
 
 function draw() {
@@ -437,6 +566,19 @@ function draw() {
     const bottom = Math.round(obstacle.center + obstacle.gap / 2);
     drawOfficeObject(ctx, obstacle.x, top, ceiling, true, obstacle.variant);
     drawOfficeObject(ctx, obstacle.x, bottom, floor, false, obstacle.variant);
+    if (obstacle.bonus) {
+      const bob = animate ? Math.round(Math.sin(elapsed * 6) * 3) : 0;
+      const bonusX = Math.round(obstacle.x + 50);
+      const bonusY = Math.round(obstacle.center + bob);
+      ctx.strokeStyle = "#f7de8a";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bonusX - 20, bonusY - 15, 41, 31);
+      drawFish(bonusX, bonusY);
+    }
+  }
+  if (deflection && animate && elapsed - deflection.at < .7) {
+    const age = elapsed - deflection.at;
+    drawFish(Math.round(playerX() + 16 + age * 165), Math.round(deflection.y - age * 106), true);
   }
   ctx.fillStyle = "#dcc08c";
   ctx.fillRect(0, ceiling, viewWidth, 2);

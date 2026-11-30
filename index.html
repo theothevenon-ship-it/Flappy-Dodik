@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=5">
-  <script src="obstacles.js?v=5" defer></script>
-  <script src="game.js?v=6" defer></script>
+  <link rel="stylesheet" href="style.css?v=6">
+  <script src="obstacles.js?v=6" defer></script>
+  <script src="game.js?v=7" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -19,7 +19,7 @@
       <div class="room room-sale"></div>
       <div class="shade"></div>
     </div>
-    <canvas id="flight" aria-label="Zone de jeu"></canvas>
+    <canvas id="flight" aria-label="Zone de jeu" hidden></canvas>
     <img id="pilot" src="assets/dodik.png" width="175" height="180" alt="" aria-hidden="true" hidden>
 
     <header class="top">
@@ -50,29 +50,35 @@
       <img class="hero" src="assets/dodik.png" width="175" height="180" alt="Dodik tenant un poisson">
       <div class="actions">
         <button id="start" class="primary" type="button"><span>JOUER</span><span class="arrow" aria-hidden="true">→</span></button>
+        <button id="daily" class="secondary" type="button">Défi du jour</button>
         <p class="controls"><span>Touche pour voler</span><span>Espace, ↑ ou clic pour voler</span></p>
       </div>
     </section>
 
     <section id="result" class="result" hidden aria-labelledby="outcome">
       <div class="receipt">
-        <span class="label">Situation administrative</span>
+        <span class="label" id="receipt-label">Situation administrative</span>
         <h2 id="outcome">EMBAUCHÉ !</h2>
-        <p>La belle vie est terminée.</p>
+        <p id="crash-reason"></p>
         <div class="receipt-total">
           <span class="label">Argent encaissé</span>
           <strong id="total"></strong>
           <span id="months"></span>
         </div>
-        <div class="record"><span>Record</span><strong id="record"></strong></div>
+        <div class="record"><span id="record-label">Record</span><strong id="record"></strong></div>
         <button id="again" class="primary" type="button"><span>FUIR À NOUVEAU</span><span class="arrow" aria-hidden="true">→</span></button>
+        <div class="receipt-actions">
+          <button id="menu" class="secondary" type="button">Menu</button>
+          <button id="share" class="secondary" type="button" hidden>Partager</button>
+        </div>
+        <p id="share-status" class="share-status" role="status" hidden></p>
       </div>
     </section>
 
     <footer class="bottom">
       <span id="footer-home">Évitez le retour à l’emploi.</span>
       <div id="next-offer" hidden>
-        <span class="offer-heading">À éviter</span>
+        <span class="offer-heading">À éviter</span><span id="shield-status" hidden>Poisson prêt</span>
         <strong id="next-role"></strong>
         <span id="next-detail"></span>
       </div>
