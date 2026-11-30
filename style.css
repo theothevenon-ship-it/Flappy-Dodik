@@ -382,3 +382,25 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   72% { opacity: .9; }
   100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(90deg); }
 }
+
+[data-turbo="true"] #shield-status { visibility: hidden; }
+[data-turbo="true"] #god-status { color: #ffb18e; }
+[data-turbo="true"]::before { border-bottom-color: #ef825c; }
+.toast[data-kind="turbo"] { --flash-color: #ff916b; --event-ink: #ffead9; }
+.toast[data-kind="possession"] { --flash-color: #b6e392; --event-ink: #e8f3d9; }
+.toast[data-urgent="true"][data-kind="turbo"] { --flash-color: #ff916b; }
+.toast[data-urgent="true"][data-kind="possession"] { --flash-color: #b6e392; }
+
+#possession-result {
+  display: grid;
+  gap: 2px;
+  padding: 6px 0;
+  border-bottom: 1px dashed #7e705b;
+}
+#possession-result strong { font-size: .82rem; }
+@media (max-height: 620px) {
+  .receipt { padding-block: 14px; }
+  .receipt p { margin-bottom: 8px; }
+  .receipt-total { padding-block: 7px; }
+  .receipt .record { margin-block: 7px; }
+}
