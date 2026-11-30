@@ -2,10 +2,10 @@
 
 const MONTHLY_SALARY = 1400;
 const GOD_SECONDS = 6;
-const TURBO_SECONDS = 4;
-const TURBO_SPEED = 1.36;
-const TURBO_IMPULSE = -238;
-const TURBO_GRAVITY = 742;
+const TURBO_SECONDS = 8;
+const TURBO_SPEED = 1.52;
+const TURBO_IMPULSE = -218;
+const TURBO_GRAVITY = 810;
 const POSSESSIONS = [
   [1400, "40 tabourets sans assise"],
   [4200, "1 rond-point démontable"],
@@ -132,6 +132,11 @@ let godUntil = 0;
 let turboUntil = 0;
 let possession = null;
 let pendingPossessions = [];
+let wealthUntil = 0;
+let nextWealthAt = 0;
+let pickupRemaining = 0;
+const pickup = byId("pickup");
+const pickupArt = byId("pickup-art").getContext("2d");
 const godStatus = byId("god-status");
 const storm = byId("storm");
 const photo = byId("message-photo");
@@ -291,7 +296,7 @@ function setMode(value) {
 function showScore() {
   money.textContent = amount(earnings());
   byId("duration").textContent = duration(score);
-  if (score && !motion.matches && money.animate) {
+  if (score && !money.hidden && !motion.matches && money.animate) {
     money.animate([{ transform: "scale(1.09)", color: "#f7c66b" }, { transform: "scale(1)", color: "#fff3d4" }],
       { duration: 280, easing: "ease-out" });
   }
@@ -317,6 +322,10 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
   godUntil = turboUntil = 0;
   possession = null;
   pendingPossessions = [];
+  wealthUntil = nextWealthAt = 0;
+  pickupRemaining = 0;
+  pickup.hidden = true;
+  showWealth(null);
   updateGodStatus();
   hiredFor = undefined;
   precision = 0;
@@ -340,6 +349,7 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
 }
 
 function flap() {
+  if (pickupRemaining > 0) return;
   if (mode !== "playing") {
     play();
     return;
@@ -423,6 +433,7 @@ function cleared(obstacle) {
     if (item[0] > (possession?.[0] ?? 0)) {
       possession = item;
       pendingPossessions.push(item);
+      nextWealthAt = Math.min(nextWealthAt, elapsed + .2);
     }
   }
   updateRecord();
@@ -435,8 +446,6 @@ function cleared(obstacle) {
     notice("Contrôle classé sans suite", close ? "+" + amount(PRECISION_BONUS) : "");
     toast.dataset.urgent = true;
     toastUntil = elapsed + 2.8;
-  } else if (pendingPossessions.length && availableNotice) {
-    showPossession();
   } else if (close && availableNotice) {
     notice("Prime de justesse", "+" + amount(PRECISION_BONUS));
   } else if ((score === 1 || score % 4 === 0 || PHASE_MONTHS.includes(score))
@@ -452,11 +461,30 @@ function cleared(obstacle) {
   }
 }
 
-function showPossession() {
-  const [threshold, item] = pendingPossessions.shift();
-  notice("Patrimoine · " + amount(threshold), item, false, "", "possession");
-  toast.dataset.urgent = true;
-  toastUntil = elapsed + 3.2;
+function showWealth(item) {
+  const wealth = byId("wealth-hud");
+  byId("hud-label").textContent = item ? "Patrimoine estimé" : "Argent encaissé";
+  money.hidden = Boolean(item);
+  wealth.hidden = !item;
+  wealth.textContent = item?.[1] ?? "";
+  const visible = item ? wealth : money;
+  if (mode === "playing" && !motion.matches && visible.animate) {
+    visible.animate([{opacity: 0, transform: "translateY(7px) scale(.93)"},
+      {opacity: 1, transform: "translateY(0) scale(1)"}], {duration: 260, easing: "ease-out"});
+  }
+}
+
+function updateWealth() {
+  if (wealthUntil && elapsed >= wealthUntil) {
+    wealthUntil = 0;
+    showWealth(null);
+  }
+  if (!wealthUntil && possession && elapsed >= nextWealthAt) {
+    const item = pendingPossessions.shift() ?? possession;
+    showWealth(item);
+    wealthUntil = elapsed + 2.8;
+    nextWealthAt = elapsed + (pendingPossessions.length ? 6 : 12);
+  }
 }
 
 function spawn(speed, difficulty) {
@@ -488,6 +516,7 @@ function updateGodStatus() {
   storm.hidden = !active;
   game.dataset.god = active;
   game.dataset.turbo = turbo;
+  pilot.hidden = turbo || mode === "home";
   if (!active) godUntil = 0;
   if (!turbo) turboUntil = 0;
   const parts = [];
@@ -506,6 +535,7 @@ function collectCar() {
   toastUntil = elapsed + 2.4;
   tune([[155, 0, .13, .12], [215, .09, .18, .10], [315, .20, .22, .08]]);
   burst(playerX(), player.y + 12, 16, ["#ff7950", "#ffcb79", "#ffe4c1"]);
+  holdPickup("car", "Peugeot 206", "+52 % de vitesse · sauts courts · 8 s");
 }
 
 function collectToken() {
@@ -516,6 +546,21 @@ function collectToken() {
   toastUntil = elapsed + 2.8;
   tune([[440, 0, .17, .08], [660, .1, .2, .08], [880, .22, .3, .09]]);
   burst(playerX(), player.y, 26);
+  holdPickup("token", "Fortnite · God Mode", "Traverse les obstacles · 6 s");
+}
+
+function holdPickup(kind, title, effect) {
+  pickupRemaining = 1;
+  pickup.dataset.kind = kind;
+  byId("pickup-title").textContent = title;
+  byId("pickup-effect").textContent = effect;
+  pickupArt.setTransform(2, 0, 0, 2, 0, 0);
+  pickupArt.clearRect(0, 0, 86, 56);
+  pickupArt.imageSmoothingEnabled = false;
+  if (kind === "car") drawCar(43, 30, 1, pickupArt, true);
+  else if (kind === "token") drawToken(43, 26, false, pickupArt, false);
+  else drawFish(43, 28, false, pickupArt);
+  pickup.hidden = false;
 }
 
 function burst(x, y, count, colors = ["#ffe672", "#83e9ff", "#d9a1ff"]) {
@@ -566,6 +611,7 @@ function finish() {
 }
 
 function update(dt) {
+  if (pickupRemaining > 0) return;
   if (mode !== "playing" && mode !== "crash") return;
   elapsed += dt;
   player.kick = Math.max(0, player.kick - dt * 7);
@@ -595,12 +641,14 @@ function update(dt) {
   player.y += player.v * dt;
   player.angle += (clamp(player.v / (turbo ? 1400 : 660), turbo ? -.17 : -.39, turbo ? .25 : .87) - player.angle) * Math.min(1, dt * 14);
 
-  if (player.y - 17 < ceiling || player.y + 18 > floor) {
+  const roof = turbo ? 26 : 17;
+  const base = turbo ? 21 : 18;
+  if (player.y - roof < ceiling || player.y + base > floor) {
     if (elapsed >= godUntil) {
       crash();
       return;
     }
-    player.y = clamp(player.y, ceiling + 18, floor - 18);
+    player.y = clamp(player.y, ceiling + roof, floor - base);
     player.v = 0;
   }
 
@@ -621,10 +669,12 @@ function update(dt) {
     if (obstacle.car && Math.hypot(x - (obstacle.x + 50), player.y - tokenY) < 38) {
       obstacle.car = false;
       collectCar();
+      return;
     }
     if (obstacle.token && Math.hypot(x - (obstacle.x + 50), player.y - tokenY) < 36) {
       obstacle.token = false;
       collectToken();
+      return;
     }
     if (obstacle.bonus && Math.hypot(x - (obstacle.x + 50), player.y - obstacle.center) < 33) {
       obstacle.bonus = false;
@@ -632,12 +682,16 @@ function update(dt) {
       byId("shield-status").hidden = false;
       notice("Poisson prêt à prendre pour toi");
       tune([[610, 0, .14, .08], [880, .09, .16, .07]]);
+      holdPickup("fish", "Poisson bouclier", "Absorbe un contrat");
+      return;
     }
-    const clearance = Math.min(
-      edgeClearance(headX, headY, 14, left, right, top, bottom),
-      edgeClearance(fishX - 18 * cos, fishY - 18 * sin, 9, left, right, top, bottom),
-      edgeClearance(fishX + 18 * cos, fishY + 18 * sin, 9, left, right, top, bottom)
-    );
+    const clearance = turbo
+      ? Math.min(edgeClearance(x - 21, player.y + 6, 12, left, right, top, bottom),
+        edgeClearance(x + 21, player.y + 6, 12, left, right, top, bottom),
+        edgeClearance(x - 11, player.y - 13, 13, left, right, top, bottom))
+      : Math.min(edgeClearance(headX, headY, 14, left, right, top, bottom),
+        edgeClearance(fishX - 18 * cos, fishY - 18 * sin, 9, left, right, top, bottom),
+        edgeClearance(fishX + 18 * cos, fishY + 18 * sin, 9, left, right, top, bottom));
     obstacle.clearance = Math.min(obstacle.clearance, clearance);
     if (!obstacle.deflected && clearance < 0 && elapsed < godUntil) {
       obstacle.deflected = true;
@@ -665,9 +719,8 @@ function update(dt) {
   while (obstacles[0]?.x < -obstacleWidth - 10) obstacles.shift();
 
   if (elapsed > toastUntil && !toast.hidden) toast.hidden = true;
-  if (pendingPossessions.length && toast.hidden) {
-    showPossession();
-  } else if (elapsed >= eventAt && elapsed > toastUntil + 2) {
+  updateWealth();
+  if (elapsed >= eventAt && elapsed > toastUntil + 2) {
     if (nextEventIsMessage) {
       const [sender, message] = MESSAGES[messageIndex];
       messageIndex = (messageIndex + 1) % MESSAGES.length;
@@ -736,120 +789,143 @@ const FISH_PIXELS = [
 ];
 const FISH_COLORS = { o: "#2b211b", y: "#f6bc52", w: "#fff2af", O: "#da7b29" };
 
-function drawFish(x, y, contract = false) {
+function drawFish(x, y, contract = false, surface = ctx) {
   FISH_PIXELS.forEach((row, dy) => [...row].forEach((pixel, dx) => {
     if (pixel === ".") return;
-    ctx.fillStyle = FISH_COLORS[pixel];
-    ctx.fillRect(x - 25 + dx * 3, y - 16 + dy * 3, 3, 3);
+    surface.fillStyle = FISH_COLORS[pixel];
+    surface.fillRect(x - 25 + dx * 3, y - 16 + dy * 3, 3, 3);
   }));
   if (contract) {
-    ctx.fillStyle = "#fff1d2";
-    ctx.fillRect(x - 29, y + 3, 12, 15);
-    ctx.fillStyle = "#a44638";
-    ctx.fillRect(x - 27, y + 7, 8, 2);
-    ctx.fillRect(x - 27, y + 11, 6, 2);
+    surface.fillStyle = "#fff1d2";
+    surface.fillRect(x - 29, y + 3, 12, 15);
+    surface.fillStyle = "#a44638";
+    surface.fillRect(x - 27, y + 7, 8, 2);
+    surface.fillRect(x - 27, y + 11, 6, 2);
   }
 }
 
-function drawToken(x, y, animate) {
+function drawToken(x, y, animate, surface = ctx, showLabel = true) {
   const angle = elapsed * 4.3;
   const spin = animate ? Math.abs(Math.cos(angle)) : 1;
   const bob = animate ? Math.round(Math.sin(elapsed * 5) * 3) : 0;
-  ctx.save();
-  ctx.translate(x, y + bob);
+  surface.save();
+  surface.translate(x, y + bob);
 
   // The text stays legible while the face of the coin spins.
-  ctx.fillStyle = "#10283b";
-  ctx.fillRect(-42, 25, 84, 18);
-  ctx.strokeStyle = "#6be9fa";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(-42, 25, 84, 18);
-  ctx.font = "800 11px system-ui";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = "#d5faff";
-  ctx.fillText("FORTNITE", 0, 34);
+  if (showLabel) {
+    surface.fillStyle = "#10283b";
+    surface.fillRect(-42, 25, 84, 18);
+    surface.strokeStyle = "#6be9fa";
+    surface.lineWidth = 2;
+    surface.strokeRect(-42, 25, 84, 18);
+    surface.font = "800 11px system-ui";
+    surface.textAlign = "center";
+    surface.textBaseline = "middle";
+    surface.fillStyle = "#d5faff";
+    surface.fillText("FORTNITE", 0, 34);
+  }
 
   for (let i = 0; i < 4; i++) {
     const orbit = i * Math.PI / 2 + (animate ? elapsed * 2.2 : 0);
-    ctx.fillStyle = i % 2 ? "#f5f8ee" : "#71ecff";
-    ctx.fillRect(Math.round(Math.cos(orbit) * 28) - 2, Math.round(Math.sin(orbit) * 23) - 2, 4, 4);
+    surface.fillStyle = i % 2 ? "#f5f8ee" : "#71ecff";
+    surface.fillRect(Math.round(Math.cos(orbit) * 28) - 2, Math.round(Math.sin(orbit) * 23) - 2, 4, 4);
   }
-  ctx.scale(.18 + spin * .82, 1);
-  ctx.fillStyle = "#12273c";
-  ctx.fillRect(-22, -15, 44, 30);
-  ctx.fillRect(-16, -22, 32, 44);
-  ctx.fillStyle = "#577a93";
-  ctx.fillRect(-19, -15, 38, 31);
-  ctx.fillRect(-14, -19, 28, 38);
-  ctx.fillStyle = "#d6e8ed";
-  ctx.fillRect(-19, -12, 38, 23);
-  ctx.fillRect(-13, -17, 26, 33);
-  ctx.fillStyle = "#77ecff";
-  ctx.fillRect(-15, -12, 30, 24);
-  ctx.fillRect(-11, -15, 22, 30);
-  ctx.fillStyle = "#1c5480";
-  ctx.fillRect(-11, -10, 22, 21);
-  ctx.fillRect(-8, -13, 16, 26);
-  ctx.fillStyle = "#f3fbef";
-  ctx.fillRect(-1, -8, 7, 4);
-  ctx.fillRect(-5, -4, 8, 5);
-  ctx.fillRect(-2, 0, 8, 4);
-  ctx.fillRect(-5, 3, 7, 4);
-  ctx.fillRect(-5, 6, 3, 4);
-  ctx.restore();
+  surface.scale(.18 + spin * .82, 1);
+  surface.fillStyle = "#12273c";
+  surface.fillRect(-22, -15, 44, 30);
+  surface.fillRect(-16, -22, 32, 44);
+  surface.fillStyle = "#577a93";
+  surface.fillRect(-19, -15, 38, 31);
+  surface.fillRect(-14, -19, 28, 38);
+  surface.fillStyle = "#d6e8ed";
+  surface.fillRect(-19, -12, 38, 23);
+  surface.fillRect(-13, -17, 26, 33);
+  surface.fillStyle = "#77ecff";
+  surface.fillRect(-15, -12, 30, 24);
+  surface.fillRect(-11, -15, 22, 30);
+  surface.fillStyle = "#1c5480";
+  surface.fillRect(-11, -10, 22, 21);
+  surface.fillRect(-8, -13, 16, 26);
+  surface.fillStyle = "#f3fbef";
+  surface.fillRect(-1, -8, 7, 4);
+  surface.fillRect(-5, -4, 8, 5);
+  surface.fillRect(-2, 0, 8, 4);
+  surface.fillRect(-5, 3, 7, 4);
+  surface.fillRect(-5, 6, 3, 4);
+  surface.restore();
 }
 
-function drawCar(x, y, scale = 1) {
-  ctx.save();
-  ctx.translate(Math.round(x), Math.round(y));
-  ctx.scale(scale, scale);
+function drawCar(x, y, scale = 1, surface = ctx, driver = false) {
+  surface.save();
+  surface.translate(Math.round(x), Math.round(y));
+  surface.scale(scale, scale);
 
-  // The short sloping nose, tall rear and long light clusters define the hatchback.
-  ctx.fillStyle = "#201e26";
-  ctx.beginPath();
-  [[-31, 5], [-30, -5], [-26, -8], [-21, -19], [-5, -23], [7, -22],
-    [17, -13], [25, -10], [33, -5], [35, 7], [29, 11], [-28, 11]].forEach(([px, py], i) => {
-    if (i) ctx.lineTo(px, py);
-    else ctx.moveTo(px, py);
-  });
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#be3d3c";
-  ctx.fillRect(-28, -5, 58, 12);
-  ctx.fillStyle = "#ed6755";
-  ctx.fillRect(-25, -7, 48, 7);
-  ctx.fillRect(-19, -17, 26, 13);
-  ctx.fillRect(-15, -20, 20, 4);
-  ctx.fillStyle = "#ed8d65";
-  ctx.fillRect(-18, -17, 26, 2);
-  ctx.fillStyle = "#213b57";
-  ctx.fillRect(-18, -14, 11, 8);
-  ctx.fillRect(-5, -15, 15, 9);
-  ctx.fillStyle = "#93c8e3";
-  ctx.fillRect(-17, -13, 9, 2);
-  ctx.fillRect(-4, -14, 12, 2);
-  ctx.fillStyle = "#f4e3b2";
-  ctx.fillRect(22, -5, 9, 3);
-  ctx.fillStyle = "#f29458";
-  ctx.fillRect(-29, -4, 4, 4);
-  ctx.fillStyle = "#4d242b";
-  ctx.fillRect(-26, 5, 54, 2);
-  ctx.fillRect(0, -3, 5, 2);
-  for (const wheel of [-18, 19]) {
-    ctx.fillStyle = "#192028";
-    ctx.fillRect(wheel - 6, 3, 12, 12);
-    ctx.fillRect(wheel - 4, 1, 8, 16);
-    ctx.fillStyle = "#a9b5b7";
-    ctx.fillRect(wheel - 3, 6, 6, 6);
-    ctx.fillStyle = "#485260";
-    ctx.fillRect(wheel - 1, 8, 3, 3);
+  // The compact hatchback's raked bonnet, roofline and climbing rear lamps.
+  surface.fillStyle = "#211e2c";
+  surface.beginPath();
+  [[-36, 7], [-35, -6], [-28, -10], [-23, -19], [-13, -23], [5, -23],
+    [13, -18], [21, -11], [31, -8], [37, -2], [38, 7], [33, 12], [-30, 12]]
+    .forEach(([px, py], i) => { if (i) surface.lineTo(px, py); else surface.moveTo(px, py); });
+  surface.closePath();
+  surface.fill();
+  surface.fillStyle = "#8c263c";
+  surface.fillRect(-33, -5, 68, 13);
+  surface.fillRect(-28, 8, 59, 3);
+  surface.fillStyle = "#d94e54";
+  surface.fillRect(-30, -8, 50, 9);
+  surface.fillRect(18, -9, 12, 8);
+  surface.fillRect(29, -5, 5, 7);
+  surface.fillRect(-21, -17, 26, 11);
+  surface.fillRect(-16, -21, 21, 4);
+  surface.fillRect(5, -18, 8, 10);
+  surface.fillStyle = "#eb8670";
+  surface.fillRect(-23, -7, 44, 2);
+  surface.fillRect(-16, -20, 20, 2);
+  surface.fillRect(20, -8, 10, 2);
+  surface.fillStyle = "#243853";
+  surface.fillRect(-21, -16, 13, 8);
+  surface.fillRect(-6, -17, 14, 8);
+  surface.fillRect(8, -14, 8, 6);
+  surface.fillStyle = "#80aeca";
+  surface.fillRect(-19, -15, 9, 2);
+  surface.fillRect(-4, -16, 11, 2);
+  surface.fillRect(9, -13, 3, 5);
+  surface.fillStyle = "#612e42";
+  surface.fillRect(-4, 0, 1, 7);
+  surface.fillRect(-1, -3, 5, 2);
+  surface.fillRect(-31, 5, 63, 2);
+  surface.fillStyle = "#ee784b";
+  surface.fillRect(-31, -7, 4, 8);
+  surface.fillRect(-29, -2, 4, 2);
+  surface.fillStyle = "#fff2bc";
+  surface.fillRect(22, -6, 9, 3);
+  surface.fillRect(26, -3, 7, 2);
+  surface.fillStyle = "#303142";
+  surface.fillRect(30, 1, 6, 4);
+  surface.fillStyle = "#d0d5c6";
+  surface.fillRect(29, 4, 5, 2);
+  for (const wheel of [-20, 21]) {
+    surface.fillStyle = "#192028";
+    surface.fillRect(wheel - 7, 3, 14, 12);
+    surface.fillRect(wheel - 5, 1, 10, 16);
+    surface.fillStyle = "#6b7787";
+    surface.fillRect(wheel - 4, 5, 8, 8);
+    surface.fillStyle = "#d1d8d0";
+    surface.fillRect(wheel - 2, 6, 4, 6);
+    surface.fillRect(wheel - 3, 8, 6, 2);
   }
-  ctx.restore();
+  if (driver && sprite.naturalWidth) {
+    surface.imageSmoothingEnabled = false;
+    surface.drawImage(sprite, 20, 0, 120, 115, -18, -33, 25, 24);
+    surface.drawImage(sprite, 0, 124, 175, 36, -4, -13, 32, 7);
+    surface.fillStyle = "#ed8670";
+    surface.fillRect(-19, -8, 28, 2);
+  }
+  surface.restore();
 }
 
 function drawTurbo() {
-  const x = playerX() + 14, y = player.y + 40;
+  const x = playerX(), y = player.y + 4;
   if (!motion.matches) {
     for (let lane = 0; lane < 5; lane++) {
       const px = x - 27 - (elapsed * (190 + lane * 40) + lane * 25) % 115;
@@ -859,7 +935,7 @@ function drawTurbo() {
     ctx.fillStyle = "#ffad59";
     ctx.fillRect(Math.round(x - 39 - (Math.round(elapsed * 17) % 3) * 4), Math.round(y + 5), 12, 3);
   }
-  drawCar(x, y, .86);
+  drawCar(x, y, .94, ctx, true);
 }
 
 function drawBattleBus(age) {
@@ -983,7 +1059,8 @@ function draw() {
 
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = previous && !layoutDirty ? Math.min((now - previous) / 1000, .05) : 0;
+  const frameTime = previous && !layoutDirty ? (now - previous) / 1000 : 0;
+  const dt = Math.min(frameTime, .05);
   previous = now;
   const needsRedraw = layoutDirty;
   if (layoutDirty) {
@@ -991,11 +1068,21 @@ function loop(now) {
     resize();
   }
   if (!layoutReady || surfaceLost || document.hidden) return;
+  if (pickupRemaining > 0) {
+    pickupRemaining = Math.max(0, pickupRemaining - frameTime);
+    if (!pickupRemaining) pickup.hidden = true;
+    draw();
+    return;
+  }
   if (mode === "playing" || mode === "crash") {
     accumulator += dt;
     while (accumulator >= STEP) {
       accumulator -= STEP;
       update(STEP);
+      if (pickupRemaining > 0) {
+        accumulator = 0;
+        break;
+      }
     }
     draw();
   } else if (mode === "result" && (flash || needsRedraw)) {

@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
   <script src="obstacles.js?v=9" defer></script>
-  <script src="game.js?v=11" defer></script>
+  <script src="game.js?v=12" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -35,13 +35,22 @@
     </header>
 
     <section class="hud" id="hud" hidden aria-label="Résultat en cours">
-      <span class="label">Argent encaissé</span>
-      <strong id="money">0 €</strong>
+      <span class="label" id="hud-label">Argent encaissé</span>
+      <strong id="money">0 €</strong><strong id="wealth-hud" hidden></strong>
       <span id="duration">0 mois sans travailler</span>
     </section>
     <div class="toast" id="toast" hidden aria-hidden="true">
       <div id="event-sparks" aria-hidden="true"></div>
       <span id="message-avatar" aria-hidden="true" hidden></span><strong id="sender" hidden></strong><span id="notice"></span><strong id="credit"></strong><img id="message-photo" src="assets/carla-photo.webp" loading="lazy" alt="Photo jointe par Carla, portrait d’une femme à une terrasse" hidden>
+    </div>
+
+    <div id="pickup" hidden>
+      <div class="pickup-card" role="status">
+        <canvas id="pickup-art" width="172" height="112" aria-hidden="true"></canvas>
+        <strong id="pickup-title"></strong>
+        <span id="pickup-effect"></span>
+        <span class="pickup-timer" aria-hidden="true"></span>
+      </div>
     </div>
 
     <section id="home" class="home" aria-labelledby="title">

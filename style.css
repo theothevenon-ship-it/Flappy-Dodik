@@ -387,9 +387,7 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
 [data-turbo="true"] #god-status { color: #ffb18e; }
 [data-turbo="true"]::before { border-bottom-color: #ef825c; }
 .toast[data-kind="turbo"] { --flash-color: #ff916b; --event-ink: #ffead9; }
-.toast[data-kind="possession"] { --flash-color: #b6e392; --event-ink: #e8f3d9; }
 .toast[data-urgent="true"][data-kind="turbo"] { --flash-color: #ff916b; }
-.toast[data-urgent="true"][data-kind="possession"] { --flash-color: #b6e392; }
 
 #possession-result {
   display: grid;
@@ -404,3 +402,64 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   .receipt-total { padding-block: 7px; }
   .receipt .record { margin-block: 7px; }
 }
+
+#wealth-hud {
+  max-width: min(390px, calc(100vw - 42px));
+  min-height: 1.8rem;
+  display: grid;
+  place-items: center;
+  font-size: clamp(1.02rem, 5vw, 1.52rem);
+  line-height: 1.06;
+  color: #d7edaa;
+  text-align: center;
+  text-wrap: balance;
+}
+#pickup {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #0a161c7a;
+  pointer-events: none;
+  --pickup-accent: #ffd18b;
+}
+#pickup[data-kind="car"] { --pickup-accent: #ff9a79; }
+#pickup[data-kind="token"] { --pickup-accent: #8cecff; }
+.pickup-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-width: min(255px, calc(100vw - 36px));
+  max-width: calc(100% - 32px);
+  padding: 8px 14px 14px;
+  border: 2px solid var(--pickup-accent);
+  background: #12282dfa;
+  color: #fff3d4;
+  text-align: center;
+  animation: pickup-pop .27s cubic-bezier(.15,.83,.25,1) both;
+}
+#pickup-art {
+  position: static;
+  display: block;
+  width: 86px;
+  height: 56px;
+  image-rendering: pixelated;
+}
+#pickup-title { font: 700 1.35rem/1.1 var(--pixel); color: var(--pickup-accent); }
+#pickup-effect { font: 600 .8rem/1.2 system-ui, sans-serif; }
+.pickup-timer {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--pickup-accent);
+  transform-origin: left center;
+  animation: pickup-timer 1s linear both;
+}
+@keyframes pickup-pop {
+  0% { opacity: 0; transform: translateY(8px) scale(.84); }
+  72% { opacity: 1; transform: translateY(-2px) scale(1.04); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes pickup-timer { to { transform: scaleX(0); } }
