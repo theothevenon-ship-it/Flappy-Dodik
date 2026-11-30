@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
   <script src="obstacles.js?v=10" defer></script>
-  <script src="game.js?v=14" defer></script>
+  <script src="game.js?v=15" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -60,15 +60,20 @@
       </div>
       <img class="hero" src="assets/dodik.png" width="175" height="180" alt="Dodik tenant un poisson">
       <div class="actions">
+        <fieldset class="difficulty" aria-label="Difficulté">
+          <label><input type="radio" name="level" value="easy"><span>Facile</span></label>
+          <label><input type="radio" name="level" value="normal" checked><span>Normal</span></label>
+          <label><input type="radio" name="level" value="hard"><span>Difficile</span></label>
+        </fieldset>
         <button id="start" class="primary" type="button"><span>JOUER</span><span class="arrow" aria-hidden="true">→</span></button>
-        <div class="home-actions"><button id="daily" class="secondary" type="button">Défi du jour</button><button id="stamps" class="secondary" type="button">Tampons</button></div>
+        <div class="home-actions"><button id="daily" class="secondary" type="button">Défi du jour</button><button id="leaderboard" class="secondary" type="button">Scores</button><button id="stamps" class="secondary" type="button">Tampons</button></div>
         <p class="controls"><span>Touche pour voler</span><span>Espace, ↑ ou clic pour voler</span></p>
       </div>
     </section>
 
     <section id="result" class="result" hidden aria-labelledby="outcome">
       <div class="receipt">
-        <span class="label" id="receipt-label" hidden></span>
+        <span class="label" id="receipt-label"></span>
         <h2 id="outcome">EMBAUCHÉ !</h2>
         <p id="crash-reason"></p>
         <p id="audit-result" class="audit-result" hidden>Contrôle classé sans suite</p>
@@ -82,7 +87,7 @@
         <div class="record"><span id="record-label">Record</span><strong id="record"></strong></div>
         <button id="again" class="primary" type="button"><span>FUIR À NOUVEAU</span><span class="arrow" aria-hidden="true">→</span></button>
         <div class="receipt-actions">
-          <button id="menu" class="secondary" type="button">Menu</button>
+          <button id="menu" class="secondary" type="button">Menu</button><button id="result-board" class="secondary" type="button">Scores</button>
           <button id="share" class="secondary" type="button" hidden>Partager</button>
         </div>
         <p id="share-status" class="share-status" role="status" hidden></p>
@@ -90,11 +95,43 @@
     </section>
 
     <dialog id="brief" aria-labelledby="brief-title">
-      <h2 id="brief-title">Le resto a fermé.</h2>
-      <p>Dodik était en alternance derrière les fourneaux. Puis son employeur est parti en liquidation.</p>
-      <p>Les fourneaux sont froids. Pourtant, le salaire tombe encore.</p>
-      <p class="brief-last">Le plan de Dodik est simple. Tant que ça tombe, ne surtout toucher à rien.</p>
+      <div class="brief-scene">
+        <img src="assets/dodik.png" width="175" height="180" alt="">
+        <h2 id="brief-title">Service terminé.</h2>
+      </div>
+      <div class="brief-story">
+        <p>Dodik avait son alternance, son tablier et une place derrière les fourneaux. Un matin, la porte est restée fermée. Liquidation.</p>
+        <p>Puis le téléphone vibre. Un virement. Le resto a disparu, le salaire tombe encore.</p>
+        <p class="brief-last">Surtout, ne toucher à rien.</p>
+      </div>
       <button id="takeoff" class="primary" type="button" autofocus><span>DÉCOLLER</span><span class="arrow" aria-hidden="true">→</span></button>
+    </dialog>
+
+    <dialog id="ranking" aria-labelledby="ranking-title">
+      <form method="dialog">
+        <h2 id="ranking-title">Classements</h2>
+        <label for="ranking-level">Difficulté</label>
+        <select id="ranking-level"><option value="easy">Facile</option><option value="normal">Normal</option><option value="hard">Difficile</option></select>
+        <p class="rank-note">Meilleures parties libres sur cet appareil.</p>
+        <ol id="rank-list"></ol>
+        <p id="rank-empty" hidden>Aucune partie dans ce niveau.</p>
+        <button class="secondary" type="submit">Fermer</button>
+      </form>
+    </dialog>
+
+    <dialog id="police" aria-labelledby="police-title">
+      <div id="police-scene" aria-hidden="true">
+        <span class="police-frame"></span><span class="police-frame"></span><span class="police-frame"></span>
+      </div>
+      <div class="police-copy">
+        <span class="label">Contrôle à L’Arbresle</span>
+        <h2 id="police-title">Vos papiers.</h2>
+        <fieldset id="police-answers" hidden>
+          <legend id="police-question"></legend>
+          <div id="police-options"></div>
+        </fieldset>
+        <p id="police-stakes">Bonne réponse : gains ×2. Mauvaise réponse : garde à vue.</p>
+      </div>
     </dialog>
 
     <dialog id="stamp-book" aria-labelledby="stamp-title">

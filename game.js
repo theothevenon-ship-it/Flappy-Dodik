@@ -1,6 +1,16 @@
 "use strict";
 
 const MONTHLY_SALARY = 1400;
+const LEVELS = {
+  easy: { label: "Facile", speed: .85, gap: 27, moving: 13 },
+  normal: { label: "Normal", speed: 1, gap: 0, moving: 9 },
+  hard: { label: "Difficile", speed: 1.17, gap: -23, moving: 6 }
+};
+const POLICE_QUESTIONS = [
+  ["Quel était votre poste au restaurant ?", ["Patron", "Alternant", "Mandataire"], 1],
+  ["Pourquoi le restaurant a fermé ?", ["L’entreprise est en liquidation", "C’est le jour de repos", "Le chef est parti pêcher"], 0],
+  ["Qu’est-ce qui tombe encore malgré la fermeture ?", ["Les commandes", "Les pourboires", "Le salaire"], 2]
+];
 const GOD_SECONDS = 6;
 const TURBO_SECONDS = 8;
 const TURBO_SPEED = 1.52;
@@ -44,7 +54,8 @@ const MESSAGES = [
   ["Thib", "je viens me prendre un pied bouche par un kangourou brassaaannnt"]
 ];
 const STORAGE_KEY = "flappy-dodik-record";
-const linkedDay = validDay(new URLSearchParams(location.search).get("defi"));
+const query = new URLSearchParams(location.search);
+const linkedDay = validDay(query.get("defi"));
 const freeOffers = makeOfferDrawer(Math.random);
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -124,6 +135,17 @@ let audioContext;
 let recordKey = STORAGE_KEY;
 let best = readRecord();
 let challengeDay = "";
+let levelId = "normal";
+let policeBonus = 0;
+let detained = false;
+let policeQuestion;
+let runRanked = false;
+const police = byId("police");
+const ranking = byId("ranking");
+const rankingLevel = byId("ranking-level");
+const levelInput = id => game.querySelector(`input[name="level"][value="${id}"]`);
+const linkedLevel = query.get("niveau");
+if (linkedDay && Object.hasOwn(LEVELS, linkedLevel)) levelInput(linkedLevel).checked = true;
 let offerRandom = Math.random;
 let drawOffer = freeOffers;
 let spawned = 0;
@@ -176,7 +198,52 @@ byId("stamps").addEventListener("click", () => {
   stampBook.showModal();
 });
 
-function earnings() { return score * MONTHLY_SALARY + precision * PRECISION_BONUS; }
+function earnings() { return score * MONTHLY_SALARY + precision * PRECISION_BONUS + policeBonus; }
+
+function rankKey(level) { return "flappy-dodik-ranking-" + level; }
+
+function readRanks(level) {
+  try {
+    const data = JSON.parse(localStorage.getItem(rankKey(level)));
+    return Array.isArray(data) ? data.filter(row => row && Number.isSafeInteger(row.amount)
+      && row.amount >= 0 && Number.isSafeInteger(row.score) && row.score >= 0) : [];
+  } catch { return []; }
+}
+
+function saveRank() {
+  if (runRanked || challengeDay || !score) return;
+  runRanked = true;
+  const rows = [...readRanks(levelId), {amount: earnings(), score, detained}];
+  rows.sort((a, b) => b.amount - a.amount || b.score - a.score);
+  try { localStorage.setItem(rankKey(levelId), JSON.stringify(rows.slice(0, 8))); } catch {}
+}
+
+function renderRanking() {
+  const rows = readRanks(rankingLevel.value);
+  byId("rank-empty").hidden = rows.length > 0;
+  byId("rank-list").replaceChildren(...rows.map((entry, index) => {
+    const row = document.createElement("li");
+    const place = document.createElement("span");
+    place.className = "rank-place";
+    place.textContent = "#" + (index + 1);
+    const summary = document.createElement("span");
+    summary.textContent = entry.score + " mois" + (entry.detained ? " · GAV" : "");
+    const gain = document.createElement("strong");
+    gain.textContent = amount(entry.amount);
+    row.append(place, summary, gain);
+    return row;
+  }));
+}
+
+function openRanking(level) {
+  rankingLevel.value = level;
+  renderRanking();
+  ranking.showModal();
+}
+
+rankingLevel.addEventListener("change", renderRanking);
+byId("leaderboard").addEventListener("click", () => openRanking(game.querySelector("input[name=level]:checked").value));
+byId("result-board").addEventListener("click", () => openRanking(levelId));
 
 function readRecord() {
   const clean = number => Number.isSafeInteger(number) && number >= 0 ? number : 0;
@@ -307,14 +374,24 @@ function showScore() {
 }
 
 function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDay)) {
-  if (mode === "playing" || mode === "crash" || !layoutReady) return;
+  if (mode === "playing" || mode === "crash" || mode === "police" || !layoutReady) return;
   if (!sprite.naturalWidth) {
     sprite.addEventListener("load", () => play(daily), { once: true });
     return;
   }
+  if (!game.hasAttribute("data-assets-ready")) {
+    for (let frame = 1; frame <= 3; frame++) {
+      const preload = new Image();
+      preload.src = `assets/arbresle-${frame}.webp`;
+    }
+  }
   game.setAttribute("data-assets-ready", "");
   challengeDay = daily ? linkedDay || today() : "";
-  recordKey = challengeDay ? STORAGE_KEY + "-" + challengeDay : STORAGE_KEY;
+  if (mode === "home") levelId = game.querySelector("input[name=level]:checked").value;
+  recordKey = STORAGE_KEY + (challengeDay ? "-" + challengeDay : "") + (levelId === "normal" ? "" : "-" + levelId);
+  policeBonus = 0;
+  detained = false;
+  runRanked = false;
   best = readRecord();
   const seed = Number(challengeDay.replaceAll("-", ""));
   offerRandom = daily ? seededRandom(seed) : Math.random;
@@ -360,7 +437,7 @@ function flap() {
 }
 
 game.addEventListener("pointerdown", event => {
-  if (brief.open || stampBook.open || !event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
+  if (brief.open || stampBook.open || ranking.open || police.open || !event.isPrimary || event.button !== 0 || event.target.closest("button, label, input, select, a")) return;
   if (mode === "home" || mode === "playing") {
     event.preventDefault();
     flap();
@@ -378,7 +455,7 @@ if (linkedDay) {
   byId("daily").textContent = "Partie libre";
 }
 window.addEventListener("keydown", event => {
-  if (brief.open || stampBook.open || (event.code !== "Space" && event.code !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (brief.open || stampBook.open || ranking.open || police.open || (event.code !== "Space" && event.code !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.code === "Space" && (event.target === sound || (mode !== "playing" && event.target instanceof HTMLButtonElement))) return;
   event.preventDefault();
   if (!event.repeat) flap();
@@ -410,7 +487,7 @@ function notice(message, credit = "", alert = false, sender = "") {
 
 function canNotify() {
   if (!toast.hidden || elapsed < nextNoticeAt || elapsed < godUntil || elapsed < turboUntil || pickupRemaining) return false;
-  return !obstacles.some(obstacle => (obstacle.car || obstacle.bonus || obstacle.token)
+  return !obstacles.some(obstacle => (obstacle.car || obstacle.bonus || obstacle.token || obstacle.police)
     && obstacle.x + 50 >= playerX() - 15 && obstacle.x + 50 < playerX() + 230);
 }
 
@@ -486,13 +563,14 @@ function setObstacleCenter(obstacle, low, high) {
 
 function spawn(speed, difficulty) {
   const number = spawned + 1;
-  const itemIndex = number === 3 ? 0 : number >= 11 && (number - 11) % 7 === 0
-    ? 1 + (number - 11) / 7 : -1;
-  const item = itemIndex < 0 ? "" : ["fish", "car", "token"][(firstItem + itemIndex) % 3];
+  const itemIndex = number === 3 ? 0 : number >= 18 && (number - 18) % 7 === 0
+    ? 1 + (number - 18) / 7 : -1;
+  const item = number === 11 ? "police" : itemIndex < 0 ? "" : ["fish", "car", "token"][(firstItem + itemIndex) % 3];
   const audit = spawned >= 6 && spawned < 9 ? spawned - 5 : 0;
-  const moving = !item && spawned >= 9 && (spawned % 2 === 1 || spawned >= 15);
-  const motionRange = moving ? Math.min(50, 23 + (spawned - 9) * 2) : 0;
-  const gap = Math.min(218 - 63 * difficulty - (audit ? 14 : 0), floor - ceiling - 45);
+  const level = LEVELS[levelId];
+  const moving = !item && spawned >= level.moving && (spawned % 2 === level.moving % 2 || spawned >= level.moving + 6);
+  const motionRange = moving ? Math.min(50, 23 + (spawned - level.moving) * 2) : 0;
+  const gap = Math.min(218 + level.gap - 63 * difficulty - (audit ? 14 : 0), floor - ceiling - 45);
   if (spawned === 5) {
     queuedStory = {
       args: ["Passe me voir. J’ai trois postes pour toi.", "", false, "Le chef"],
@@ -508,7 +586,7 @@ function spawn(speed, difficulty) {
   const obstacle = {
     x: viewWidth + 10, baseCenter: opening, center: opening, gap, variant, passed: false,
     bornAt: elapsed, motion: motionRange, direction: spawned % 4 < 2 ? 1 : -1,
-    bonus: item === "fish", token: item === "token", car: item === "car", deflected: false, clearance: Infinity, audit
+    bonus: item === "fish", token: item === "token", car: item === "car", police: item === "police", deflected: false, clearance: Infinity, audit
   };
   if (obstacle.motion) setObstacleCenter(obstacle, ceiling, floor);
   spawned++;
@@ -590,6 +668,7 @@ function crash(offer) {
 }
 
 function hiringReason() {
+  if (detained) return "Contrôle à L’Arbresle · Mauvaise réponse.";
   if (!hiredFor) return "Atterrissage devant le chef.";
   const title = hiredFor.rows.join(" ").toLocaleLowerCase("fr");
   return `Embauché comme ${title} · ${hiredFor.detail}`;
@@ -597,13 +676,16 @@ function hiringReason() {
 
 function finish() {
   toast.hidden = true;
+  saveRank();
+  byId("outcome").textContent = detained ? "GARDE À VUE" : "EMBAUCHÉ !";
   byId("crash-reason").textContent = hiringReason();
   byId("audit-result").hidden = auditCleared !== 3;
   const precisionResult = byId("precision-result");
   precisionResult.hidden = !precision;
   precisionResult.textContent = "+" + amount(precision * PRECISION_BONUS) + " de justesse";
-  byId("receipt-label").hidden = !challengeDay;
-  byId("receipt-label").textContent = challengeDay ? "Défi du " + challengeDay : "";
+  byId("receipt-label").textContent = challengeDay
+    ? `Défi du ${challengeDay} · ${LEVELS[levelId].label}`
+    : LEVELS[levelId].label;
   byId("record-label").textContent = challengeDay ? "Record du défi" : "Record";
   byId("share").hidden = !challengeDay;
   byId("share-status").hidden = true;
@@ -634,7 +716,7 @@ function update(dt) {
 
   const difficulty = 1 - Math.exp(-score / 15);
   const turbo = elapsed < turboUntil;
-  const normalSpeed = 128 + difficulty * 85;
+  const normalSpeed = (128 + difficulty * 85) * LEVELS[levelId].speed;
   const speedFactor = turbo ? TURBO_SPEED : 1;
   const speed = normalSpeed * speedFactor;
   if (godUntil || turboUntil || !godStatus.hidden) updateGodStatus();
@@ -675,6 +757,11 @@ function update(dt) {
     const top = obstacle.center - obstacle.gap / 2;
     const bottom = obstacle.center + obstacle.gap / 2;
     const tokenY = obstacle.center + (obstacle.bonus ? -48 : 0);
+    if (obstacle.police && Math.hypot(x - (obstacle.x + 50), player.y - obstacle.center) < 39) {
+      obstacle.police = false;
+      startInterrogation();
+      return;
+    }
     if (obstacle.car && Math.hypot(x - (obstacle.x + 50), player.y - tokenY) < 38) {
       obstacle.car = false;
       collectCar();
@@ -752,6 +839,54 @@ function update(dt) {
   particles = particles.filter(particle => particle.life > 0);
 }
 
+function startInterrogation() {
+  toast.hidden = true;
+  setMode("police");
+  updateGodStatus();
+  draw();
+  const answers = byId("police-answers");
+  const [question, options, correct] = POLICE_QUESTIONS[score % POLICE_QUESTIONS.length];
+  policeQuestion = correct;
+  byId("police-question").textContent = question;
+  byId("police-options").replaceChildren(...options.map((option, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = option;
+    button.addEventListener("click", () => answerInterrogation(index));
+    return button;
+  }));
+  answers.hidden = true;
+  police.showModal();
+  tune([[206, 0, .28, .10], [268, .18, .28, .09]]);
+  setTimeout(() => {
+    if (mode !== "police") return;
+    answers.hidden = false;
+    byId("police-options").firstElementChild.focus({preventScroll: true});
+  }, motion.matches ? 0 : 1320);
+}
+
+function answerInterrogation(index) {
+  if (mode !== "police" || byId("police-answers").hidden) return;
+  police.close();
+  if (index !== policeQuestion) {
+    detained = true;
+    godUntil = turboUntil = 0;
+    updateGodStatus();
+    finish();
+    return;
+  }
+  policeBonus = earnings();
+  updateRecord();
+  setMode("playing");
+  updateGodStatus();
+  accumulator = 0;
+  previous = 0;
+  showScore();
+  notice("Contrôle terminé", "+" + amount(policeBonus));
+}
+
+police.addEventListener("cancel", event => event.preventDefault());
+
 function edgeClearance(x, y, radius, left, right, top, bottom) {
   const dx = x - clamp(x, left, right);
   if (Math.abs(dx) > radius + 8) return Infinity;
@@ -762,6 +897,7 @@ function edgeClearance(x, y, radius, left, right, top, bottom) {
 byId("share").addEventListener("click", async () => {
   const url = new URL(location.pathname, location.origin);
   url.searchParams.set("defi", challengeDay);
+  url.searchParams.set("niveau", levelId);
   const title = "Flappy Dodik · Défi du jour";
   const result = `${challengeDay} · ${amount(earnings())} encaissés · ${hiringReason()}`;
   const status = byId("share-status");
@@ -978,6 +1114,26 @@ function draw() {
     if (!obstacle.smashed) {
       drawOfficeObject(ctx, obstacle.x, top, ceiling, true, obstacle.variant);
       drawOfficeObject(ctx, obstacle.x, bottom, floor, false, obstacle.variant);
+    }
+    if (obstacle.police) {
+      const px = Math.round(obstacle.x + 50);
+      const py = Math.round(obstacle.center);
+      drawItemBrackets(px, py, "#a9c9ff");
+      ctx.fillStyle = "#233a5c";
+      ctx.fillRect(px - 25, py - 11, 50, 24);
+      ctx.fillStyle = "#67aaff";
+      ctx.fillRect(px - 17, py - 17, 15, 11);
+      ctx.fillStyle = "#ff907e";
+      ctx.fillRect(px + 2, py - 17, 15, 11);
+      ctx.fillStyle = "#e7f2ff";
+      ctx.fillRect(px - 20, py, 40, 4);
+      ctx.fillStyle = "#111e35";
+      ctx.fillRect(px - 48, py + 24, 96, 17);
+      ctx.fillStyle = "#cfddff";
+      ctx.font = "800 10px system-ui";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("L’ARBRESLE", px, py + 32);
     }
     if (obstacle.car) {
       const x = Math.round(obstacle.x + 50);
