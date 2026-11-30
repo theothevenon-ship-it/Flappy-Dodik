@@ -63,6 +63,15 @@ const again = byId("again");
 const sound = byId("sound");
 const money = byId("money");
 const toast = byId("toast");
+const eventSparks = byId("event-sparks");
+for (let i = 0; i < 12; i++) {
+  const spark = document.createElement("i");
+  const angle = (i + .4) * Math.PI / 6;
+  spark.style.setProperty("--x", Math.round(Math.cos(angle) * (92 + i % 4 * 13)) + "px");
+  spark.style.setProperty("--y", Math.round(Math.sin(angle) * (46 + i % 3 * 13)) + "px");
+  spark.style.setProperty("--delay", (i % 4 * 22) + "ms");
+  eventSparks.append(spark);
+}
 const room = game.querySelector(".kitchen");
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const sprite = byId("home").querySelector("img");
@@ -345,7 +354,7 @@ window.addEventListener("keydown", event => {
 function playerLane(width) { return Math.min(115, width * .26); }
 function playerX() { return playerLane(viewWidth); }
 
-function notice(message, credit = "", alert = false, sender = "") {
+function notice(message, credit = "", alert = false, sender = "", kind = "") {
   byId("notice").textContent = message;
   byId("credit").textContent = credit;
   const senderLabel = byId("sender");
@@ -358,7 +367,11 @@ function notice(message, credit = "", alert = false, sender = "") {
   toast.dataset.urgent = false;
   toast.dataset.message = Boolean(sender);
   toast.dataset.alert = alert;
+  toast.dataset.kind = kind || (credit.startsWith("+") ? "cash" : "event");
+  toast.classList.remove("toast-enter");
   toast.hidden = false;
+  void toast.offsetWidth;
+  toast.classList.add("toast-enter");
   toastUntil = elapsed + (sender === "Carla" ? 5 : sender ? 4.1 : 1.65);
 }
 
@@ -444,7 +457,7 @@ function updateGodStatus() {
 function collectToken() {
   godUntil = elapsed + GOD_SECONDS;
   updateGodStatus();
-  notice("Fortnite · God Mode", pick(FORTNITE_NOTICES));
+  notice("Fortnite · God Mode", pick(FORTNITE_NOTICES), false, "", "fortnite");
   toast.dataset.urgent = true;
   toastUntil = elapsed + 2.8;
   tune([[440, 0, .17, .08], [660, .1, .2, .08], [880, .22, .3, .09]]);
@@ -674,28 +687,51 @@ function drawFish(x, y, contract = false) {
 }
 
 function drawToken(x, y, animate) {
-  const spin = animate ? Math.max(.18, Math.abs(Math.cos(elapsed * 5))) : 1;
+  const angle = elapsed * 4.3;
+  const spin = animate ? Math.abs(Math.cos(angle)) : 1;
+  const bob = animate ? Math.round(Math.sin(elapsed * 5) * 3) : 0;
   ctx.save();
-  ctx.translate(x, y);
-  ctx.strokeStyle = "#f3a5ff";
+  ctx.translate(x, y + bob);
+
+  // The text stays legible while the face of the coin spins.
+  ctx.fillStyle = "#10283b";
+  ctx.fillRect(-42, 25, 84, 18);
+  ctx.strokeStyle = "#6be9fa";
   ctx.lineWidth = 2;
+  ctx.strokeRect(-42, 25, 84, 18);
+  ctx.font = "800 11px system-ui";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#d5faff";
+  ctx.fillText("FORTNITE", 0, 34);
+
   for (let i = 0; i < 4; i++) {
-    const angle = i * Math.PI / 2 + (animate ? elapsed * 1.9 : 0);
-    ctx.strokeRect(Math.round(Math.cos(angle) * 25) - 2, Math.round(Math.sin(angle) * 25) - 2, 4, 4);
+    const orbit = i * Math.PI / 2 + (animate ? elapsed * 2.2 : 0);
+    ctx.fillStyle = i % 2 ? "#f5f8ee" : "#71ecff";
+    ctx.fillRect(Math.round(Math.cos(orbit) * 28) - 2, Math.round(Math.sin(orbit) * 23) - 2, 4, 4);
   }
-  ctx.scale(spin, 1);
-  ctx.fillStyle = "#352363";
-  ctx.fillRect(-15, -16, 30, 32);
-  ctx.fillStyle = "#c29aff";
-  ctx.fillRect(-12, -16, 24, 32);
-  ctx.fillRect(-16, -12, 32, 24);
-  ctx.fillStyle = "#6048be";
-  ctx.fillRect(-11, -11, 22, 22);
-  ctx.fillStyle = "#ffe796";
-  ctx.fillRect(-3, -9, 6, 18);
-  ctx.fillRect(-9, -3, 18, 6);
-  ctx.fillStyle = "#fff9dd";
-  ctx.fillRect(-2, -2, 4, 4);
+  ctx.scale(.18 + spin * .82, 1);
+  ctx.fillStyle = "#12273c";
+  ctx.fillRect(-22, -15, 44, 30);
+  ctx.fillRect(-16, -22, 32, 44);
+  ctx.fillStyle = "#577a93";
+  ctx.fillRect(-19, -15, 38, 31);
+  ctx.fillRect(-14, -19, 28, 38);
+  ctx.fillStyle = "#d6e8ed";
+  ctx.fillRect(-19, -12, 38, 23);
+  ctx.fillRect(-13, -17, 26, 33);
+  ctx.fillStyle = "#77ecff";
+  ctx.fillRect(-15, -12, 30, 24);
+  ctx.fillRect(-11, -15, 22, 30);
+  ctx.fillStyle = "#1c5480";
+  ctx.fillRect(-11, -10, 22, 21);
+  ctx.fillRect(-8, -13, 16, 26);
+  ctx.fillStyle = "#f3fbef";
+  ctx.fillRect(-1, -8, 7, 4);
+  ctx.fillRect(-5, -4, 8, 5);
+  ctx.fillRect(-2, 0, 8, 4);
+  ctx.fillRect(-5, 3, 7, 4);
+  ctx.fillRect(-5, 6, 3, 4);
   ctx.restore();
 }
 

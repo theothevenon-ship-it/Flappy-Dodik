@@ -331,3 +331,54 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   from { opacity: .48; }
   to { opacity: 1; }
 }
+
+.toast {
+  --flash-color: #ffe192;
+  --event-ink: #fff3d4;
+  isolation: isolate;
+}
+.toast:not([data-message="true"]) {
+  border-radius: 0;
+  border: 2px solid var(--flash-color);
+  background: #101f27fa;
+  color: var(--event-ink);
+  text-align: center;
+  font: 700 .88rem/1.12 var(--pixel);
+}
+.toast:not([data-message="true"]) #credit:empty { display: none; }
+.toast:not([data-message="true"]) #credit { color: var(--flash-color); }
+.toast[data-kind="cash"] { --flash-color: #ffce6b; }
+.toast[data-alert="true"] { --flash-color: #ff947b; --event-ink: #ffe0d3; }
+.toast[data-kind="fortnite"] { --flash-color: #77ecff; --event-ink: #e6faff; }
+.toast[data-message="true"] { --flash-color: #8ed1ff; }
+.toast[data-urgent="true"]:not([data-kind="fortnite"]) { --flash-color: #ffcb62; }
+
+#event-sparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+#event-sparks i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  opacity: 0;
+  background: var(--flash-color);
+}
+#event-sparks i:nth-child(3n) { width: 6px; height: 6px; background: #fff9e8; }
+.toast.toast-enter { animation: arcade-pop .32s cubic-bezier(.15,.82,.22,1) both; }
+.toast.toast-enter #event-sparks i { animation: arcade-spark .52s var(--delay) ease-out both; }
+@keyframes arcade-pop {
+  0% { opacity: 0; scale: .80; translate: 0 9px; }
+  65% { opacity: 1; scale: 1.035; translate: 0 -2px; }
+  100% { opacity: 1; scale: 1; translate: 0 0; }
+}
+@keyframes arcade-spark {
+  0% { opacity: 0; transform: translate(0, 0); }
+  17% { opacity: 1; }
+  72% { opacity: .9; }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(90deg); }
+}
