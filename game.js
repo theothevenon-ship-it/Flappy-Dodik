@@ -146,9 +146,9 @@ function resize() {
   ceiling = nextCeiling;
   floor = nextFloor;
 
-  // The pixel-art canvas has a fixed world grid, even on high-DPR phones.
-  const bufferWidth = Math.round(viewWidth / 1.5);
-  const bufferHeight = Math.round(viewHeight / 1.5);
+  // Resolve obstacle labels sharply while bounding the canvas on high-DPR phones.
+  const bufferWidth = Math.round(width * 1.5);
+  const bufferHeight = Math.round(height * 1.5);
   if (canvas.width !== bufferWidth) canvas.width = bufferWidth;
   if (canvas.height !== bufferHeight) canvas.height = bufferHeight;
   canvas.style.clipPath = `inset(${top}px 0 ${height - bottom}px)`;

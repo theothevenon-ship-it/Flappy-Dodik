@@ -1,23 +1,23 @@
 "use strict";
 
 const OFFICE = [
-  ["CONTRAT DE TRAVAIL", "contract", "#963d31", "CDI"],
-  ["ENTRETIEN RH", "folder", "#896039", "RH"],
-  ["OFFRE D’ALTERNANCE", "letter", "#486956", "ALT."],
-  ["NOUVEL EMPLOYEUR", "binder", "#455977", "EMPLOI"],
-  ["CDD", "contract", "#535b82", "CDD"],
-  ["CV TRANSMIS", "letter", "#8c5045", "CV"],
-  ["REPRISE D’ACTIVITÉ", "folder", "#735447", "REPRISE"],
-  ["FRANCE TRAVAIL", "binder", "#477065", "DOSSIER"],
-  ["ENTRETIEN ANNUEL", "folder", "#5b687a", "RH"],
-  ["OFFRE D’EMPLOI", "letter", "#776347", "OFFRE"],
-  ["LINKEDIN", "phone", "#275e7e", "LinkedIn"]
+  [["CONTRAT", "DE TRAVAIL"], "contract", "#963d31"],
+  [["ENTRETIEN", "RH"], "folder", "#896039"],
+  [["OFFRE", "ALTERNANCE"], "letter", "#486956"],
+  [["NOUVEL", "EMPLOYEUR"], "binder", "#455977"],
+  [["CDD"], "contract", "#535b82"],
+  [["CV", "TRANSMIS"], "letter", "#8c5045"],
+  [["REPRISE", "D’ACTIVITÉ"], "folder", "#735447"],
+  [["FRANCE", "TRAVAIL"], "binder", "#477065"],
+  [["ENTRETIEN", "ANNUEL"], "folder", "#5b687a"],
+  [["OFFRE", "D’EMPLOI"], "letter", "#776347"],
+  [["LINKEDIN"], "phone", "#275e7e"]
 ];
 const CONTACTS = [
-  ["J’AI TRANSMIS TON CV", "phone", "#794a61", "SMS"],
-  ["MON PATRON CHERCHE QUELQU’UN", "phone", "#496855", "SMS"],
-  ["TU FAIS QUOI EN CE MOMENT ?", "phone", "#496385", "SMS"],
-  ["J’AI PARLÉ DE TOI À UN RESTAURATEUR", "phone", "#865344", "SMS"]
+  [["J’AI TRANSMIS", "TON CV"], "phone", "#794a61"],
+  [["MON PATRON", "CHERCHE", "QUELQU’UN"], "phone", "#496855"],
+  [["TU FAIS QUOI", "EN CE", "MOMENT ?"], "phone", "#496385"],
+  [["J’AI PARLÉ", "DE TOI À", "UN PATRON"], "phone", "#865344"]
 ];
 
 const obstacleWidth = 100;
@@ -26,28 +26,33 @@ const officeArt = new Map();
 const capLength = 174;
 const artPadding = 7;
 const artWidth = obstacleWidth + artPadding * 2;
+const artScale = 2;
 
 function drawOfficeObject(ctx, x, edge, limit, top, variant) {
-  const key = variant[0] + top;
-  if (!officeArt.has(key)) officeArt.set(key, paintOfficeObject(top, variant, capLength));
+  const key = variant[0].join(" ") + top;
+  if (!officeArt.has(key)) {
+    if (officeArt.size >= 12) officeArt.delete(officeArt.keys().next().value);
+    officeArt.set(key, paintOfficeObject(top, variant, capLength));
+  }
   const art = officeArt.get(key);
   const left = Math.round(x) - artPadding;
   const start = top ? edge - capLength : edge;
   if (top && limit < start) {
-    ctx.drawImage(art, 0, 27, artWidth, 1, left, limit, artWidth, start - limit + 15);
+    ctx.drawImage(art, 0, 27 * artScale, art.width, artScale, left, limit, artWidth, start - limit + 15);
   } else if (!top && limit > start + capLength) {
-    ctx.drawImage(art, 0, capLength - 17, artWidth, 1,
+    ctx.drawImage(art, 0, (capLength - 17) * artScale, art.width, artScale,
       left, start + capLength - 16, artWidth, limit - start - capLength + 16);
   }
-  ctx.drawImage(art, left, start - artPadding);
+  ctx.drawImage(art, left, start - artPadding, artWidth, capLength + artPadding * 2);
 }
 
-function paintOfficeObject(top, [title, type, ink, code], length) {
+function paintOfficeObject(top, [rows, type, ink], length) {
   const surface = document.createElement("canvas");
-  surface.width = artWidth;
-  surface.height = length + artPadding * 2;
+  surface.width = artWidth * artScale;
+  surface.height = (length + artPadding * 2) * artScale;
   const g = surface.getContext("2d");
-  g.translate(7, 7);
+  g.scale(artScale, artScale);
+  g.translate(artPadding, artPadding);
 
   function shape(points, fill, stroke = "#292521") {
     g.beginPath();
@@ -78,32 +83,7 @@ function paintOfficeObject(top, [title, type, ink, code], length) {
     g.fillStyle = fill;
     g.fill();
   }
-  function text(value, x, y, font, color, align = "left") {
-    g.font = font;
-    g.textAlign = align;
-    g.fillStyle = color;
-    g.fillText(value, x, y);
-  }
-  function wrapped(value, y, width, font, color) {
-    g.font = font;
-    const rows = [];
-    let row = "";
-    for (const word of value.split(" ")) {
-      const proposed = row ? row + " " + word : word;
-      if (row && g.measureText(proposed).width > width) {
-        rows.push(row);
-        row = word;
-      } else {
-        row = proposed;
-      }
-    }
-    rows.push(row);
-    rows.forEach((value, i) => text(value, 50, y + i * 11, font, color, "center"));
-    return y + rows.length * 11;
-  }
-
   const edge = top ? length : 0;
-  const labelY = top ? length - 77 : 17;
   const longStart = top ? -5 : 51;
   const longEnd = top ? length - 51 : length + 5;
   g.save();
@@ -128,11 +108,8 @@ function paintOfficeObject(top, [title, type, ink, code], length) {
 
   if (type === "phone") {
     const screenY = top ? length - 88 : 8;
-    block(9, screenY, 82, 72, "#dce9df");
-    block(9, screenY, 82, 17, ink);
-    circle(17, screenY + 8, 3, "#eaeedc");
-    text(code, 24, screenY + 11, "bold 8px system-ui", "#fff4df");
-    wrapped(title, screenY + 29, 71, "900 9px system-ui", "#202e31");
+    block(9, screenY, 82, 72, "#3b5452");
+    block(9, screenY, 82, 7, ink);
     line([[41, screenY + 78], [60, screenY + 78]], "#79928d", 2);
   } else {
     const sheet = type === "binder" ? "#d9d4b8" : "#f2e7ca";
@@ -170,19 +147,6 @@ function paintOfficeObject(top, [title, type, ink, code], length) {
       }
     }
 
-    block(14, labelY - 5, 73, 56, sheet);
-    const afterTitle = wrapped(title, labelY + 10, 71, "900 10px system-ui", "#30271e");
-    if (type === "letter") {
-      circle(50, afterTitle + 5, 8, ink);
-      text("✦", 50, afterTitle + 8, "10px Georgia", "#ffe4b2", "center");
-    } else {
-      block(30, afterTitle - 1, 40, 13, ink);
-      text(code, 50, afterTitle + 8, "bold 8px monospace", "#fff0ce", "center");
-      if (type === "contract") {
-        line([[29, afterTitle + 19], [46, afterTitle + 19], [53, afterTitle + 14],
-          [44, afterTitle + 22], [57, afterTitle + 17], [68, afterTitle + 18]], "#657995");
-      }
-    }
     if (type !== "binder") {
       const cy = top ? length - 82 : 8;
       line([[74, cy + 14], [74, cy], [81, cy - 3], [85, cy + 1], [85, cy + 18],
@@ -190,6 +154,17 @@ function paintOfficeObject(top, [title, type, ink, code], length) {
       line([[74, cy + 14], [74, cy], [81, cy - 3], [85, cy + 1], [85, cy + 17]], "#f0dbc1");
     }
   }
+
+  // Keep the label against the opening, clear of the forms and folds.
+  const labelHeight = rows.length * 17 + 10;
+  const labelTop = top ? edge - labelHeight - 8 : edge + 8;
+  block(5, labelTop, 90, labelHeight, ink);
+  block(7, labelTop + 2, 86, labelHeight - 4, "#fff3d4");
+  g.fillStyle = "#201b17";
+  g.font = `800 ${type === "phone" && rows.length > 1 ? 13 : 14}px system-ui`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  rows.forEach((row, i) => g.fillText(row, 50, labelTop + 14 + i * 17, 81));
 
   // This edge is the actual entrance to the collision opening.
   const inset = top ? edge - 5 : edge;
