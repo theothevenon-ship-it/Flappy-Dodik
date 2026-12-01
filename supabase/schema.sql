@@ -5,7 +5,7 @@ create table public.dodik_scores (
     nickname = btrim(nickname) and char_length(nickname) between 2 and 18
     and nickname !~ '[[:cntrl:]]'
   ),
-  score integer not null check (score between 1 and 500),
+  score integer not null check (score between 0 and 500),
   amount integer not null check (amount between score::bigint * 1400 and score::bigint * 3000),
   detained boolean not null default false,
   created_at timestamptz not null default now()

@@ -6,7 +6,9 @@
   --paper: #f5e8c9;
   --mono: "Courier New", monospace;
   --pixel: "Pixelify Sans", monospace;
-  font-family: system-ui, sans-serif;
+  --body: "Barlow Semi Condensed", system-ui, sans-serif;
+  --display: "Bitcount Prop Single", var(--pixel);
+  font-family: var(--body);
   background: #101c1d;
   color: var(--cream);
 }
@@ -92,7 +94,7 @@ canvas { display: block; pointer-events: none; }
   line-height: 1.15;
 }
 .offer-heading { grid-column: 1; grid-row: 1; color: var(--gold); }
-#next-role, #next-detail { font-family: system-ui, sans-serif; letter-spacing: normal; }
+#next-role, #next-detail { font-family: var(--body); letter-spacing: normal; }
 #next-role { font-size: .88rem; }
 #next-detail { font-size: .8rem; text-transform: none; text-align: right; }
 [data-mode="result"] .bottom { visibility: hidden; }
@@ -113,7 +115,7 @@ h1 { text-shadow: 0 3px #241a18, 2px 6px #0a1616; }
 h1 { margin: 0; font: 700 clamp(2.4rem, 11.4vw, 5.3rem)/.86 var(--pixel); letter-spacing: -.025em; }
 h1 span, h1 strong { display: block; }
 h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
-.intro p { margin: 18px 0 0; font: 600 clamp(.96rem, 4vw, 1.2rem)/1.35 system-ui, sans-serif; }
+.intro p { margin: 18px 0 0; font: 600 clamp(.96rem, 4vw, 1.2rem)/1.35 var(--body); }
 .hero {
   width: clamp(94px, min(43vw, 25dvh), 200px); height: auto;
   filter: drop-shadow(0 11px 8px #081413cf);
@@ -141,7 +143,7 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
 }
 .hud .label { color: #ffe1a6; }
 .hud strong {
-  color: var(--cream); font: 700 clamp(2rem, 9vw, 3.4rem)/1.04 var(--pixel);
+  color: var(--cream); font: 700 clamp(2rem, 9vw, 3.4rem)/1.04 var(--display);
   letter-spacing: -.04em; font-variant-numeric: tabular-nums;
 }
 .hud span:last-child { margin-top: 3px; font-size: .75rem; }
@@ -169,7 +171,7 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
 }
 .receipt h2 {
   margin: 3px 0 0; color: #ffb08d;
-  font: 700 clamp(1.7rem, 8vw, 2.85rem)/1 var(--pixel);
+  font: 700 clamp(1.7rem, 8vw, 2.85rem)/1 var(--display);
   letter-spacing: -.035em;
 }
 .receipt p { margin: 6px 0 12px; font-size: .86rem; }
@@ -209,7 +211,7 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   border: 1px solid currentColor;
   background: transparent;
   color: #fff3d4;
-  font: 700 .9rem/1.1 system-ui, sans-serif;
+  font: 700 .9rem/1.1 var(--body);
   cursor: pointer;
 }
 .actions .secondary { width: 100%; margin-top: 6px; }
@@ -420,8 +422,8 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   height: 56px;
   image-rendering: pixelated;
 }
-#pickup-title { font: 700 1.35rem/1.1 var(--pixel); color: var(--pickup-accent); }
-#pickup-effect { font: 600 .8rem/1.2 system-ui, sans-serif; }
+#pickup-title { font: 700 1.35rem/1.1 var(--display); color: var(--pickup-accent); }
+#pickup-effect { font: 600 .8rem/1.2 var(--body); }
 .pickup-timer {
   position: absolute;
   inset: auto 0 0;
@@ -446,8 +448,8 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   border-radius: 12px;
 }
 #brief::backdrop { background: #071511d4; }
-#brief-title { margin: 0 0 14px; color: #ffd28e; font: 700 1.8rem/1.05 var(--pixel); }
-#brief p { margin: 0 0 12px; font: 500 .9rem/1.48 system-ui, sans-serif; }
+#brief-title { margin: 0 0 14px; color: #ffd28e; font: 700 1.8rem/1.05 var(--display); }
+#brief p { margin: 0 0 12px; font: 400 1rem/1.48 var(--body); }
 #brief .brief-last { margin: 15px 0 18px; color: #ffddad; font-weight: 700; }
 
 [data-mode="home"] .shade {
@@ -570,7 +572,7 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
 }
 #ranking::backdrop, #police::backdrop { background: #050e16e8; }
 #ranking { padding: 18px; }
-#ranking-title, #police-title { margin: 0 0 9px; font: 700 1.7rem/1.08 var(--pixel); }
+#ranking-title, #police-title { margin: 0 0 9px; font: 700 1.7rem/1.08 var(--display); }
 #ranking select {
   max-width: 100%;
   margin-left: 5px;
@@ -682,7 +684,7 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   opacity: .66;
 }
 .level-face strong { font: 700 clamp(.87rem, 3.9vw, 1.15rem)/1 var(--pixel); }
-.level-face small { font: 600 .75rem/1 system-ui, sans-serif; white-space: nowrap; color: #e5dfcc; }
+.level-face small { font: 600 .75rem/1 var(--body); white-space: nowrap; color: #e5dfcc; }
 .difficulty input:checked + .level-face {
   border-color: var(--level);
   background: linear-gradient(180deg,var(--level-dark),#182527);
@@ -714,7 +716,7 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   font: 700 .77rem/1.2 var(--mono);
   text-transform: uppercase;
 }
-.brief-transfer strong { font: 700 clamp(1.8rem, 9vw, 2.6rem)/1 var(--pixel); color: #ddfca8; }
+.brief-transfer strong { font: 700 clamp(1.8rem, 9vw, 2.6rem)/1 var(--display); color: #ddfca8; }
 #brief .brief-last { margin: 10px 0 13px; }
 #interrupt {
   position: absolute;
@@ -770,7 +772,7 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
 }
 .leaderboard-banner strong {
   display: block;
-  font: 700 1rem/1.05 var(--pixel);
+  font: 700 1rem/1.05 var(--display);
 }
 #leader-preview {
   display: block;
@@ -782,32 +784,50 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
 .leaderboard-banner .arrow { padding-right: 1px; }
 #rank-status { margin: 8px 0; font-size: .8rem; }
 #rank-list li span:nth-child(2) { overflow-wrap: anywhere; }
-#publish-score {
-  width: min(335px, calc(100% - 28px));
-  padding: 16px;
-  background: #192f2d;
-  color: #f7e6cb;
-  border: 1px solid #9a9174;
-  border-radius: 5px;
+#publish-form {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid #627d74;
 }
-#publish-score::backdrop { background: #050e16e8; }
-#publish-title { margin: 0 0 9px; font: 700 1.55rem/1.08 var(--pixel); }
-#publish-score input {
-  display: block;
-  width: 100%;
+#publish-label { display: block; margin-bottom: 4px; color: #ffda92; font-weight: 600; }
+.publish-actions { display: flex; gap: 7px; }
+#publish-name {
+  flex: 1;
+  min-width: 0;
   min-height: 44px;
-  margin: 4px 0 8px;
-  padding: 8px;
-  border: 1px solid #7d9186;
-  background: #122727;
+  padding: 6px 9px;
+  border: 1px solid #92a899;
+  border-radius: 2px;
+  background: #102522;
   color: #fff0d6;
-  font: 400 1rem system-ui, sans-serif;
+  font: 400 1rem var(--body);
   user-select: text;
   -webkit-user-select: text;
 }
-#publish-score p { font-size: .85rem; }
-.publish-actions { display: flex; gap: 7px; }
-.publish-actions .secondary { padding-inline: 8px; }
+#publish-name::placeholder { color: #b7c8b7; }
+#publish-submit {
+  min-height: 44px;
+  padding-inline: 9px;
+  border: 1px solid #ffd779;
+  border-radius: 2px;
+  background: #ffd779;
+  color: #282013;
+  font-weight: 700;
+}
+#publish-submit:disabled { opacity: .65; }
+#publish-status { margin: 5px 0 0; }
+.result {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.receipt { min-width: 0; margin-block: auto; }
+@media (max-height: 590px) {
+  .result { padding-block: calc(var(--top) + 32px) calc(var(--bottom) + 12px); }
+  .receipt { padding-block: 12px; }
+  .receipt-total { padding-block: 6px; }
+  .record { margin-block: 6px; }
+}
 @media (max-height: 590px) {
   .home .hero { width: min(32vw, 15dvh); }
   .home .home-actions .secondary { min-height: 32px; }
@@ -828,3 +848,30 @@ h1 strong { color: var(--gold); font-size: 1.34em; font-weight: inherit; }
   width: min(100%, 290px);
   pointer-events: auto;
 }
+
+@font-face {
+  font-family: "Bitcount Prop Single";
+  src: url("assets/fonts/bitcount-prop-single.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  src: url("assets/fonts/barlow-semi-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  src: url("assets/fonts/barlow-semi-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  src: url("assets/fonts/barlow-semi-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+#total { font-family: var(--display); }
+#money, #total, #rank-list strong { font-variant-numeric: tabular-nums; }

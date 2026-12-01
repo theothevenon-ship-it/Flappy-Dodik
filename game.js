@@ -7,7 +7,7 @@ const LEVELS = {
   hard: { label: "Difficile", speed: 1.17, gap: -23, moving: 6 }
 };
 const POLICE_QUESTION = ["Le labo a détecté du THC dans le sachet. Quel produit les agents cherchent-ils à identifier ?", ["La cocaïne", "Le cannabis", "La MDMA"], 1];
-const MUSIC_CUES = ["police", "turbo", "god", "fish", "interrupt"];
+const MUSIC_CUES = ["police", "turbo", "god", "fish", "vomit"];
 const SOUNDS = {
   pass: [[523, 0, .13, .12, "triangle"], [784, .038, .14, .10, "triangle"], [1046, .076, .21, .08, "sine"]],
   perfect: [[659, 0, .13, .13, "triangle"], [988, .045, .18, .10, "triangle"], [1318, .10, .25, .085, "sine"]],
@@ -100,6 +100,7 @@ soundtrack.volume = .65;
 const interrupt = byId("interrupt");
 const interruptSurface = byId("interrupt-frame").getContext("2d");
 const interruptArt = new Image();
+interruptArt.src = "assets/interrupt.webp";
 const INTERRUPT_SECONDS = 1.5;
 const money = byId("money");
 const toast = byId("toast");
@@ -149,7 +150,6 @@ let queuedStory = null;
 let crashedAt = 0;
 let rareLast = false;
 let soundEnabled = false;
-let interruptPending = false;
 let interruptRemaining = 0;
 let interruptFrame = -1;
 let audioContext;
@@ -164,7 +164,6 @@ let resultEntry;
 let publishing = false;
 let rankingRequest = 0;
 let leaderRequest = 0;
-const publishDialog = byId("publish-score");
 const selectedLevel = () => game.querySelector("input[name=level]:checked").value;
 const police = byId("police");
 const ranking = byId("ranking");
@@ -279,24 +278,14 @@ byId("result-board").addEventListener("click", () => openRanking(levelId));
 game.querySelectorAll("input[name=level]").forEach(input => input.addEventListener("change", refreshLeader));
 refreshLeader();
 
-byId("publish-open").addEventListener("click", () => {
-  if (!resultEntry) return;
-  const input = byId("publish-name");
-  input.setCustomValidity("");
-  try { input.value = localStorage.getItem("flappy-dodik-nickname") ?? ""; } catch {}
-  byId("publish-status").hidden = true;
-  publishDialog.showModal();
-  input.focus({preventScroll:true});
-});
 byId("publish-name").addEventListener("input", event => event.currentTarget.setCustomValidity(""));
-byId("publish-cancel").addEventListener("click", () => { if (!publishing) publishDialog.close(); });
-publishDialog.addEventListener("cancel", event => { if (publishing) event.preventDefault(); });
 byId("publish-form").addEventListener("submit", async event => {
   event.preventDefault();
   if (publishing || !resultEntry) return;
   const input = byId("publish-name");
+  const entry = resultEntry;
   const nickname = input.value.trim();
-  if (nickname.length < 2) {
+  if ([...nickname].length < 2) {
     input.setCustomValidity("Choisis un pseudo d’au moins deux caractères.");
     input.reportValidity();
     return;
@@ -307,14 +296,16 @@ byId("publish-form").addEventListener("submit", async event => {
   status.hidden = false;
   status.textContent = "Publication…";
   try {
-    await leaderboardApi.submit({...resultEntry, nickname});
+    await leaderboardApi.submit({...entry, nickname});
     try { localStorage.setItem("flappy-dodik-nickname", nickname); } catch {}
-    byId("publish-open").hidden = true;
-    publishDialog.close();
     refreshLeader();
-    openRanking(levelId);
+    if (resultEntry !== entry) return;
+    resultEntry = null;
+    status.textContent = "Score enregistré au classement.";
+    submit.hidden = input.hidden = true;
+    byId("publish-label").hidden = true;
   } catch {
-    status.textContent = "Score non confirmé. Tu peux réessayer.";
+    if (resultEntry === entry) status.textContent = "Score non confirmé. Tu peux réessayer.";
   } finally {
     publishing = submit.disabled = false;
   }
@@ -379,7 +370,7 @@ function loadCue(name) {
 function musicForState() {
   if (!soundEnabled || document.hidden) return "";
   if (mode === "police") return "police";
-  if (interruptRemaining > 0) return "interrupt";
+  if (interruptRemaining > 0) return "vomit";
   if (mode === "playing") {
     if (elapsed < godUntil) return "god";
     if (elapsed < turboUntil) return "turbo";
@@ -403,7 +394,7 @@ function syncSoundtrack() {
       const source = audioContext.createBufferSource();
       const gain = audioContext.createGain();
       source.buffer = buffer;
-      source.loop = next !== "fish" && next !== "interrupt";
+      source.loop = next !== "fish" && next !== "vomit";
       gain.gain.value = .63;
       source.connect(gain);
       gain.connect(audioContext.destination);
@@ -551,10 +542,6 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
   pickupRemaining = 0;
   interruptRemaining = 0;
   interrupt.hidden = true;
-  interruptPending = !challengeDay;
-  if (interruptPending && !interruptArt.hasAttribute("src")) {
-    interruptArt.src = "assets/interrupt.webp";
-  }
   pickup.hidden = true;
   updateGodStatus();
   hiredFor = undefined;
@@ -598,7 +585,7 @@ function flap() {
 }
 
 game.addEventListener("pointerdown", event => {
-  if (brief.open || stampBook.open || ranking.open || publishDialog.open || police.open || !event.isPrimary || event.button !== 0 || event.target.closest("button, label, input, select, a")) return;
+  if (brief.open || stampBook.open || ranking.open || police.open || !event.isPrimary || event.button !== 0 || event.target.closest("button, label, input, select, a")) return;
   if (mode === "home" || mode === "playing") {
     event.preventDefault();
     flap();
@@ -617,7 +604,8 @@ if (linkedDay) {
   byId("daily").textContent = "Partie libre";
 }
 window.addEventListener("keydown", event => {
-  if (brief.open || stampBook.open || ranking.open || publishDialog.open || police.open || (event.code !== "Space" && event.code !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (brief.open || stampBook.open || ranking.open || police.open || (event.code !== "Space" && event.code !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.target instanceof HTMLInputElement && event.target.type === "text") return;
   if (event.code === "Space" && (event.target === sound || (mode !== "playing" && event.target instanceof HTMLButtonElement))) return;
   event.preventDefault();
   if (!event.repeat) flap();
@@ -679,7 +667,7 @@ function cleared(obstacle) {
   showScore();
   const level = PHASE_MONTHS.filter(month => score >= month).length - 1;
   if (level !== phase) setPhase(level);
-  const availableNotice = elapsed < messageAt && !(interruptPending && score >= 2) && canNotify();
+  const availableNotice = elapsed < messageAt && canNotify();
   if (close && availableNotice) {
     notice("Prime de justesse", "+" + amount(PRECISION_BONUS));
   } else if ((score === 1 || PHASE_MONTHS.includes(score))
@@ -849,10 +837,15 @@ function hiringReason() {
 
 function finish() {
   toast.hidden = true;
-  if (!challengeDay && score > 0 && score <= 500 && !resultEntry && typeof crypto.randomUUID === "function") {
+  if (!challengeDay && score <= 500 && !resultEntry && typeof crypto.randomUUID === "function") {
     resultEntry = {id: crypto.randomUUID(), level: levelId, score, amount: earnings(), detained};
   }
-  byId("publish-open").hidden = !resultEntry;
+  byId("publish-form").hidden = !resultEntry;
+  const input = byId("publish-name");
+  input.hidden = byId("publish-submit").hidden = byId("publish-label").hidden = false;
+  byId("publish-status").hidden = true;
+  input.setCustomValidity("");
+  try { input.value = localStorage.getItem("flappy-dodik-nickname") ?? ""; } catch {}
   byId("outcome").textContent = detained ? "GARDE À VUE" : "EMBAUCHÉ !";
   byId("crash-reason").textContent = hiringReason();
   const precisionResult = byId("precision-result");
@@ -885,7 +878,7 @@ function update(dt) {
     player.v = Math.min(560, player.v + GRAVITY * dt);
     player.y = clamp(player.y + player.v * dt * .45, ceiling + 15, floor - 12);
     player.angle = Math.min(1.4, player.angle + dt * 4);
-    if (elapsed - crashedAt >= .34) finish();
+    if (elapsed - crashedAt >= .34) startDefeat();
     return;
   }
 
@@ -990,10 +983,6 @@ function update(dt) {
 
   if (elapsed > toastUntil && !toast.hidden) toast.hidden = true;
   if (queuedStory && elapsed >= queuedStory.expires) queuedStory = null;
-  if (interruptPending && score >= 2 && interruptArt.naturalWidth && canNotify(true)) {
-    startInterrupt();
-    return;
-  }
   if (elapsed >= messageAt && canNotify(true)) {
     const [sender, message] = MESSAGES[messageIndex];
     messageIndex = (messageIndex + 1) % MESSAGES.length;
@@ -1055,7 +1044,8 @@ function answerInterrogation(index) {
     tune(SOUNDS.hit);
     godUntil = turboUntil = 0;
     updateGodStatus();
-    finish();
+    setMode("crash");
+    startDefeat();
     return;
   }
   police.close();
@@ -1407,12 +1397,14 @@ function showInterruptFrame() {
     60, 116, 0, 0, 60, 116);
 }
 
-function startInterrupt() {
-  interruptPending = false;
+function startDefeat() {
+  tune([[392, 0, .13, .13, "triangle"], [294, .12, .17, .11, "triangle"], [196, .27, .33, .10, "triangle"]]);
+  if (!interruptArt.naturalWidth) {
+    finish();
+    return;
+  }
   interruptRemaining = INTERRUPT_SECONDS;
   interruptFrame = -1;
-  nextNoticeAt = Math.max(nextNoticeAt, elapsed + 5);
-  messageAt = Math.max(messageAt, elapsed + 2);
   showInterruptFrame();
   interrupt.hidden = false;
   syncSoundtrack();
@@ -1434,7 +1426,7 @@ function loop(now) {
     if (interruptRemaining) showInterruptFrame();
     else {
       interrupt.hidden = true;
-      syncSoundtrack();
+      finish();
     }
     return;
   }
