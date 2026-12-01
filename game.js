@@ -69,7 +69,7 @@ const UPDATES = [
 const ALERTS = ["Quelqu’un a consulté ton LinkedIn", "Ton CV a été transmis", "Un restaurateur veut te parler", "Appel manqué — le chef", "Entretien demain 9 h"];
 const MESSAGES = [
   ["Carla", "C’est qui cette meuf ?"],
-  ["Bab", "passe à la maiz en fumer un stuv"],
+  ["Bab", "ON T’AIME DDDDDDDDD, OUI DDDDD!!!!"],
   ["Thev", "pêche au lac cet aprem on tente 10 lignes à carpe"],
   ["Thib", "je viens me prendre un pied bouche par un kangourou brassaaannnt"]
 ];
@@ -118,6 +118,7 @@ interruptArt.src = "assets/interrupt.webp";
 const INTERRUPT_SECONDS = 1.5;
 const money = byId("money");
 const toast = byId("toast");
+const shieldOrb = byId("shield-orb");
 const resumeOverlay = byId("flight-resume");
 const resumeFlight = byId("resume-flight");
 const eventSparks = byId("event-sparks");
@@ -511,6 +512,7 @@ function setPhase(value) {
 function setMode(value) {
   mode = value;
   game.dataset.mode = value;
+  if (value !== "playing") shieldOrb.hidden = true;
   byId("home").hidden = value !== "home";
   hud.hidden = value !== "playing";
   pilot.hidden = value === "home";
@@ -680,6 +682,7 @@ function updateNextOffer() {
 function cleared(obstacle) {
   obstacle.passed = true;
   updateNextOffer();
+  if (obstacle.unpaid) return;
   score++;
   if (score === 6) unlockStamp("six");
   const close = !obstacle.deflected && obstacle.clearance <= 8;
@@ -828,7 +831,7 @@ function collectToken() {
   godCallout("LE BUS EST PARTI");
   tune(SOUNDS.god);
   burst(playerX(), player.y, 48, GOD_COLORS);
-  holdPickup("token", "Fortnite · God Mode", "×3,35 · contrats pulvérisés · 8 s");
+  holdPickup("token", "Fortnite · God Mode", "×3,35 · 8 s · un seul salaire");
 }
 
 function holdPickup(kind, title, effect) {
@@ -1003,6 +1006,7 @@ function update(dt) {
     if (!obstacle.deflected && god && left <= x + 47 && right >= x - 24) {
       obstacle.deflected = true;
       obstacle.smashed = true;
+      obstacle.unpaid = godSmashes > 0;
       if (obstacle.fishing || obstacle.police) {
         deferredEncounters.push(obstacle.fishing ? "fishing" : "police");
         obstacle.fishing = obstacle.police = false;
@@ -1393,6 +1397,10 @@ function draw() {
   const y = Math.round((player.y + shakeY) * surfaceScale);
   pilot.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)
     rotate(${player.angle}rad) scale(${1 - squash}, ${1 + squash})`;
+  shieldOrb.hidden = !shield || mode !== "playing";
+  if (!shieldOrb.hidden) {
+    shieldOrb.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${surfaceScale})`;
+  }
 
   if (!ctx || surfaceLost) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0);

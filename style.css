@@ -898,7 +898,7 @@ h1 span { font-family: var(--display); letter-spacing: -.025em; }
   border-bottom: 2px solid #79a58a;
   background: #173829;
 }
-.fish-scene img {
+.fish-scene > img:not(.fish-dodik) {
   display: none;
   width: 100%;
   height: 100%;
@@ -969,3 +969,34 @@ h1 span { font-family: var(--display); letter-spacing: -.025em; }
   font: 700 clamp(.82rem, 3.9vw, 1.15rem)/1.15 var(--display);
   box-shadow: 3px 4px #0e1130;
 }
+
+#shield-orb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 92px;
+  height: 92px;
+  border: 3px solid #84dfff;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 23%, #b6f3ff70 0 5%, transparent 14%),
+    radial-gradient(circle, #258eff10 43%, #32b7ff42 70%);
+  box-shadow: inset 0 0 12px #80eaff, 0 0 10px #349eff;
+  pointer-events: none;
+}
+.fish-dodik {
+  position: absolute;
+  top: 10%;
+  left: 7%;
+  width: 24%;
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 1px #132a46b3);
+  animation: dodik-lake-hover 1200ms steps(8) infinite alternate;
+}
+#fishing[data-scene="bite"] .fish-dodik { animation: dodik-lake-lean 450ms steps(5) both; }
+#fishing[data-scene="missed"] .fish-dodik { animation: dodik-lake-miss 500ms steps(6) both; }
+#fishing[data-scene="caught"] .fish-dodik { animation: dodik-lake-cheer 640ms steps(7) both; }
+@keyframes dodik-lake-hover { to { transform: translateY(6px) rotate(4deg); } }
+@keyframes dodik-lake-lean { to { transform: translate(8px, 7px) rotate(12deg); } }
+@keyframes dodik-lake-miss { 40% { transform: translate(-6px, -7px) rotate(-13deg); } }
+@keyframes dodik-lake-cheer { 40% { transform: translate(4px, -13px) rotate(-12deg); } }
