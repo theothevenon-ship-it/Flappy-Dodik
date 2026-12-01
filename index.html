@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=22">
   <script src="obstacles.js?v=11" defer></script>
   <script src="leaderboard.js?v=1" defer></script>
-  <script src="game.js?v=23" defer></script>
+  <script src="game.js?v=24" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -45,7 +45,7 @@
       <span id="message-avatar" aria-hidden="true" hidden></span><strong id="sender" hidden></strong><span id="notice"></span><strong id="credit"></strong><img id="message-photo" src="assets/carla-photo.webp" loading="lazy" alt="Photo jointe par Carla, portrait d’une femme à une terrasse" hidden>
     </div>
 
-    <div id="police-resume" hidden>
+    <div id="flight-resume" hidden>
       <button id="resume-flight" class="primary" type="button"><span>REPRENDRE LE VOL</span><span class="arrow" aria-hidden="true">→</span></button>
     </div>
 
@@ -142,6 +142,23 @@
         <p id="rank-status" role="status" hidden></p>
         <button class="secondary" type="submit">Fermer</button>
       </form>
+    </dialog>
+
+    <dialog id="fishing" aria-labelledby="fish-title">
+      <div class="fish-scene">
+        <img src="assets/thev-esturgeon.webp" width="300" height="200" alt="Thev accroupi derrière son esturgeon au bord du lac" loading="lazy">
+        <i class="fish-splash" aria-hidden="true"></i>
+      </div>
+      <div class="fish-copy">
+        <h2 id="fish-title">La prise de Thev</h2>
+        <div id="fish-track">
+          <p>Ferre quand le flotteur passe dans le vert.</p>
+          <div class="fish-gauge" aria-hidden="true"><i id="fish-marker"></i></div>
+        </div>
+        <button id="reel" class="primary" type="button">FERRER</button>
+        <p id="fish-result" role="status" hidden></p>
+        <button id="fish-return" class="primary" type="button" hidden>RETOUR AU VOL</button>
+      </div>
     </dialog>
 
     <dialog id="police" aria-labelledby="police-title">

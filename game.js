@@ -6,7 +6,17 @@ const LEVELS = {
   normal: { label: "Normal", speed: 1, gap: 0, moving: 9 },
   hard: { label: "Difficile", speed: 1.17, gap: -23, moving: 6 }
 };
-const POLICE_QUESTION = ["Le labo a détecté du THC dans le sachet. Quel produit les agents cherchent-ils à identifier ?", ["La cocaïne", "Le cannabis", "La MDMA"], 1];
+const POLICE_QUESTIONS = [
+  ["Le PV classe un mégaphone, une banderole et un sachet qui contient du THC. Quel objet intéresse le labo ?", ["Le mégaphone", "Le sachet", "La banderole"], 1],
+  ["Une pancarte dit « LE POISSON AVEC NOUS ». Les agents notent deux manifestants : Dodik et son poisson. Lequel peut signer le PV ?", ["Dodik", "Le poisson", "La pancarte"], 0],
+  ["Le chef défile avec « RENDEZ-NOUS NOS CLIENTS ». Depuis la fermeture du resto, qu’est-ce qu’il réclame ?", ["Une deuxième 206", "Un congélateur municipal", "Des clients"], 2],
+  ["Un autocollant sur la 206 dit « EN GRÈVE DE CUISSON ». Qu’est-ce que les manifestants ont arrêté ?", ["De cuire", "De klaxonner", "De remplir le réservoir"], 0],
+  ["La manif s’arrête devant un feu rouge. Même le mégaphone s’est tu. Pourquoi le cortège attend-il ?", ["Le micro a faim", "La banderole est en panne", "Le feu est rouge"], 2],
+  ["Le chien renifle la glacière. À l’intérieur : de la glace pilée et le poisson de Dodik. Qu’est-ce qui sent la marée ?", ["La glace", "Le poisson", "Le joint de portière"], 1],
+  ["Le labo a étiqueté trois scellés : « thym », « romarin » et « cannabis ». Lequel contient de la weed ?", ["Le thym", "Le romarin", "Le cannabis"], 2],
+  ["Le procès-verbal a trois rubriques : véhicule, conducteur, passager. Où inscrire le poisson qui n’a jamais touché au volant ?", ["Véhicule", "Passager", "Conducteur"], 1],
+  ["Les agents ont saisi un ticket qui dit « Deux cafés, zéro client ». Quel chiffre inquiète le chef ?", ["Zéro client", "Deux cafés", "Le numéro de la table"], 0]
+];
 const MUSIC_CUES = ["police", "turbo", "god", "fish", "vomit"];
 const SOUNDS = {
   pass: [[523, 0, .13, .12, "triangle"], [784, .038, .14, .10, "triangle"], [1046, .076, .21, .08, "sine"]],
@@ -104,7 +114,7 @@ interruptArt.src = "assets/interrupt.webp";
 const INTERRUPT_SECONDS = 1.5;
 const money = byId("money");
 const toast = byId("toast");
-const policeResume = byId("police-resume");
+const resumeOverlay = byId("flight-resume");
 const resumeFlight = byId("resume-flight");
 const eventSparks = byId("event-sparks");
 for (let i = 0; i < 12; i++) {
@@ -147,7 +157,6 @@ try {
 let toastUntil = 0;
 let nextNoticeAt = 0;
 let queuedStory = null;
-let crashedAt = 0;
 let rareLast = false;
 let soundEnabled = false;
 let interruptRemaining = 0;
@@ -160,12 +169,17 @@ let levelId = "normal";
 let policeBonus = 0;
 let detained = false;
 let policeQuestion;
+let lastPoliceQuestion;
+let policeQuestionsLeft = [];
+let fishingTurn;
+let resumeNotice;
 let resultEntry;
 let publishing = false;
 let rankingRequest = 0;
 let leaderRequest = 0;
 const selectedLevel = () => game.querySelector("input[name=level]:checked").value;
 const police = byId("police");
+const fishing = byId("fishing");
 const ranking = byId("ranking");
 const rankingLevel = byId("ranking-level");
 const levelInput = id => game.querySelector(`input[name="level"][value="${id}"]`);
@@ -186,7 +200,7 @@ let briefDaily = false;
 const carArt = new Image();
 carArt.src = "assets/peugeot-206.webp";
 let pickupRemaining = 0;
-let awaitingPoliceResume = false;
+let awaitingResume = false;
 const pickup = byId("pickup");
 const pickupArt = byId("pickup-art").getContext("2d");
 const godStatus = byId("god-status");
@@ -512,7 +526,7 @@ function showScore() {
 }
 
 function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDay)) {
-  if (mode === "playing" || mode === "crash" || mode === "police" || !layoutReady) return;
+  if (mode === "playing" || mode === "crash" || mode === "police" || mode === "fishing" || !layoutReady) return;
   if (!sprite.naturalWidth) {
     sprite.addEventListener("load", () => play(daily), { once: true });
     return;
@@ -571,21 +585,22 @@ function flap() {
     launch(mode === "home" ? Boolean(linkedDay) : Boolean(challengeDay));
     return;
   }
-  const resuming = awaitingPoliceResume;
+  const resuming = awaitingResume;
   if (resuming) {
-    awaitingPoliceResume = false;
-    policeResume.hidden = true;
+    awaitingResume = false;
+    resumeOverlay.hidden = true;
     document.activeElement?.blur();
     accumulator = 0;
     previous = 0;
-    notice("Contrôle terminé", "+" + amount(policeBonus));
+    if (resumeNotice) notice(...resumeNotice);
+    resumeNotice = null;
   }
   player.v = elapsed < turboUntil || resuming ? TURBO_IMPULSE : IMPULSE;
   player.kick = 1;
 }
 
 game.addEventListener("pointerdown", event => {
-  if (brief.open || stampBook.open || ranking.open || police.open || !event.isPrimary || event.button !== 0 || event.target.closest("button, label, input, select, a")) return;
+  if (brief.open || stampBook.open || ranking.open || police.open || fishing.open || !event.isPrimary || event.button !== 0 || event.target.closest("button, label, input, select, a")) return;
   if (mode === "home" || mode === "playing") {
     event.preventDefault();
     flap();
@@ -604,7 +619,7 @@ if (linkedDay) {
   byId("daily").textContent = "Partie libre";
 }
 window.addEventListener("keydown", event => {
-  if (brief.open || stampBook.open || ranking.open || police.open || (event.code !== "Space" && event.code !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (brief.open || stampBook.open || ranking.open || police.open || fishing.open || (event.code !== "Space" && event.code !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.target instanceof HTMLInputElement && event.target.type === "text") return;
   if (event.code === "Space" && (event.target === sound || (mode !== "playing" && event.target instanceof HTMLButtonElement))) return;
   event.preventDefault();
@@ -640,7 +655,7 @@ function canNotify(priority = false) {
   if (!priority && elapsed < nextNoticeAt) return false;
   const lane = playerX();
   const distance = priority ? 80 : 230;
-  return !obstacles.some(obstacle => (obstacle.car || obstacle.bonus || obstacle.token || obstacle.police)
+  return !obstacles.some(obstacle => (obstacle.car || obstacle.bonus || obstacle.token || obstacle.police || obstacle.fishing)
     && obstacle.x + 50 >= lane - 15 && obstacle.x + 50 < lane + distance);
 }
 
@@ -722,7 +737,7 @@ function spawn(speed, difficulty) {
   const number = spawned + 1;
   const itemIndex = number === 3 ? 0 : number >= 18 && (number - 18) % 7 === 0
     ? 1 + (number - 18) / 7 : -1;
-  const item = number === 11 ? "police" : itemIndex < 0 ? "" : ["fish", "car", "token"][(firstItem + itemIndex) % 3];
+  const item = number === 11 ? "police" : number === 6 && !challengeDay ? "fishing" : itemIndex < 0 ? "" : ["fish", "car", "token"][(firstItem + itemIndex) % 3];
   const level = LEVELS[levelId];
   const flip = !item && levelId === "hard" && number >= 8 && number % 4 === 0;
   const shutter = !item && levelId === "hard" && number >= 9 && number % 4 === 1;
@@ -744,7 +759,7 @@ function spawn(speed, difficulty) {
   const obstacle = {
     x: viewWidth + 10, baseCenter: opening, center: opening, gap, baseGap: gap, variant, passed: false,
     bornAt: elapsed, motion: motionRange, flip, shutter, direction: (flip ? Math.floor(number / 4) : spawned) % 2 ? 1 : -1,
-    bonus: item === "fish", token: item === "token", car: item === "car", police: item === "police", deflected: false, clearance: Infinity
+    bonus: item === "fish", token: item === "token", car: item === "car", police: item === "police", fishing: item === "fishing", deflected: false, clearance: Infinity
   };
   if (obstacle.motion || obstacle.flip || obstacle.shutter) setObstacleCenter(obstacle, ceiling, floor);
   spawned++;
@@ -824,8 +839,8 @@ function crash(offer) {
   setMode("crash");
   toast.hidden = true;
   flash = 1;
-  crashedAt = elapsed;
   tune(SOUNDS.hit);
+  startDefeat();
 }
 
 function hiringReason() {
@@ -869,19 +884,11 @@ function finish() {
 }
 
 function update(dt) {
-  if (awaitingPoliceResume || pickupRemaining > 0 || interruptRemaining > 0) return;
-  if (mode !== "playing" && mode !== "crash") return;
+  if (awaitingResume || pickupRemaining > 0 || interruptRemaining > 0) return;
+  if (mode !== "playing") return;
   elapsed += dt;
   player.kick = Math.max(0, player.kick - dt * 7);
   flash = Math.max(0, flash - dt * 3);
-  if (mode === "crash") {
-    player.v = Math.min(560, player.v + GRAVITY * dt);
-    player.y = clamp(player.y + player.v * dt * .45, ceiling + 15, floor - 12);
-    player.angle = Math.min(1.4, player.angle + dt * 4);
-    if (elapsed - crashedAt >= .34) startDefeat();
-    return;
-  }
-
   const difficulty = 1 - Math.exp(-score / 15);
   const turbo = elapsed < turboUntil;
   const normalSpeed = (128 + difficulty * 85) * LEVELS[levelId].speed;
@@ -925,6 +932,11 @@ function update(dt) {
     const top = obstacle.center - obstacle.gap / 2;
     const bottom = obstacle.center + obstacle.gap / 2;
     const tokenY = obstacle.center + (obstacle.bonus ? -48 : 0);
+    if (obstacle.fishing && Math.hypot(x - (obstacle.x + 50), player.y - obstacle.center) < 38) {
+      obstacle.fishing = false;
+      startFishing();
+      return;
+    }
     if (obstacle.police && Math.hypot(x - (obstacle.x + 50), player.y - obstacle.center) < 39) {
       obstacle.police = false;
       startInterrogation();
@@ -1007,7 +1019,11 @@ function update(dt) {
 }
 
 function renderPoliceQuestion() {
-  const [question, options, correct] = POLICE_QUESTION;
+  if (!policeQuestionsLeft.length) policeQuestionsLeft = [...POLICE_QUESTIONS];
+  const choices = policeQuestionsLeft.filter(entry => entry !== lastPoliceQuestion);
+  lastPoliceQuestion = pick(choices.length ? choices : policeQuestionsLeft);
+  policeQuestionsLeft.splice(policeQuestionsLeft.indexOf(lastPoliceQuestion), 1);
+  const [question, options, correct] = lastPoliceQuestion;
   policeQuestion = correct;
   byId("police-question").textContent = question;
   byId("police-options").replaceChildren(...options.map((option, index) => {
@@ -1052,21 +1068,74 @@ function answerInterrogation(index) {
   policeBonus = earnings();
   tune(SOUNDS.perfect);
   updateRecord();
+  prepareResume(["Contrôle terminé", "+" + amount(policeBonus)]);
+}
+
+function prepareResume(notification = null) {
   setMode("playing");
   updateGodStatus();
   accumulator = 0;
   previous = 0;
+  resumeNotice = notification;
   const lane = playerX();
   const gate = obstacles.find(obstacle => obstacle.x < lane + 45 && obstacle.x + obstacleWidth > lane - 45);
   player.y = clamp(gate?.center ?? player.y, ceiling + 65, floor - 45);
   player.v = player.angle = player.kick = 0;
-  awaitingPoliceResume = true;
-  policeResume.hidden = false;
+  awaitingResume = true;
+  resumeOverlay.hidden = false;
   resumeFlight.focus({preventScroll: true});
   showScore();
 }
 
 police.addEventListener("cancel", event => event.preventDefault());
+
+function startFishing() {
+  toast.hidden = true;
+  setMode("fishing");
+  fishing.dataset.outcome = "";
+  byId("fish-track").hidden = false;
+  byId("reel").hidden = false;
+  byId("fish-result").hidden = byId("fish-return").hidden = true;
+  fishing.showModal();
+  const turn = {position: 0};
+  fishingTurn = turn;
+  const marker = byId("fish-marker");
+  const started = performance.now();
+  function move(now) {
+    if (fishingTurn !== turn || !fishing.open) return;
+    const pass = Math.max(0, now - started) / 1450 % 2;
+    turn.position = pass <= 1 ? pass : 2 - pass;
+    marker.style.left = `${turn.position * 100}%`;
+    requestAnimationFrame(move);
+  }
+  marker.style.left = "0%";
+  requestAnimationFrame(move);
+  byId("reel").focus({preventScroll: true});
+}
+
+byId("reel").addEventListener("click", () => {
+  if (!fishingTurn) return;
+  const caught = fishingTurn.position >= .48 && fishingTurn.position <= .74;
+  fishingTurn = null;
+  fishing.dataset.outcome = caught ? "caught" : "missed";
+  if (caught) {
+    shield = true;
+    byId("shield-status").hidden = false;
+    tune(SOUNDS.perfect);
+  } else tune(SOUNDS.hit);
+  byId("fish-track").hidden = byId("reel").hidden = true;
+  const result = byId("fish-result");
+  result.hidden = byId("fish-return").hidden = false;
+  result.textContent = caught ? "L’esturgeon de Thev absorbera le prochain contrat." : "Il est reparti avec l’appât.";
+  byId("fish-return").focus({preventScroll: true});
+});
+
+byId("fish-return").addEventListener("click", () => {
+  fishing.close();
+  prepareResume();
+});
+fishing.addEventListener("cancel", event => event.preventDefault());
+
 
 function edgeClearance(x, y, radius, left, right, top, bottom) {
   const dx = x - clamp(x, left, right);
@@ -1296,6 +1365,22 @@ function draw() {
       drawOfficeObject(ctx, obstacle.x, top, ceiling, true, obstacle.variant);
       drawOfficeObject(ctx, obstacle.x, bottom, floor, false, obstacle.variant);
     }
+    if (obstacle.fishing) {
+      const px = Math.round(obstacle.x + 50);
+      const py = Math.round(obstacle.center);
+      drawItemBrackets(px, py, "#8ee4b5");
+      ctx.fillStyle = "#123c32";
+      ctx.fillRect(px - 35, py - 21, 70, 42);
+      ctx.fillStyle = "#90e5b3";
+      ctx.fillRect(px - 17, py - 10, 30, 3);
+      ctx.fillRect(px + 11, py - 10, 3, 16);
+      ctx.fillRect(px + 6, py + 4, 8, 3);
+      ctx.fillStyle = "#fbda96";
+      ctx.font = "700 12px Barlow Semi Condensed, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("PÊCHE · THEV", px, py + 26);
+    }
     if (obstacle.police) {
       const px = Math.round(obstacle.x + 50);
       const py = Math.round(obstacle.center);
@@ -1439,7 +1524,7 @@ function loop(now) {
     draw();
     return;
   }
-  if (awaitingPoliceResume) {
+  if (awaitingResume) {
     draw();
     return;
   }
