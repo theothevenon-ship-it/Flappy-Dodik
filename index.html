@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=23">
   <script src="obstacles.js?v=11" defer></script>
   <script src="leaderboard.js?v=1" defer></script>
-  <script src="game.js?v=24" defer></script>
+  <script src="game.js?v=25" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -21,7 +21,7 @@
       <div class="shade"></div>
     </div>
     <canvas id="flight" aria-label="Zone de jeu" hidden></canvas>
-    <div id="storm" aria-hidden="true" hidden></div>
+    <div id="storm" aria-hidden="true" hidden><span id="god-callout"></span></div>
     <img id="pilot" src="assets/dodik.png" width="175" height="180" alt="" aria-hidden="true" hidden>
 
     <header class="top">
@@ -146,16 +146,20 @@
 
     <dialog id="fishing" aria-labelledby="fish-title">
       <div class="fish-scene">
-        <img src="assets/thev-esturgeon.webp" width="300" height="200" alt="Thev accroupi derrière son esturgeon au bord du lac" loading="lazy">
+        <img class="fish-wait-art" src="assets/thev-wait.webp" width="300" height="200" alt="Thev attend avec sa canne au bord du lac">
+        <img class="fish-bite-art" src="assets/thev-bite.webp" width="300" height="200" alt="La canne se courbe, quelque chose a mordu">
+        <img class="fish-miss-art" src="assets/thev-miss.webp" width="300" height="200" alt="Thev remonte un hameçon vide">
+        <img class="fish-catch-art" src="assets/thev-catch.webp" width="300" height="200" alt="Thev sort son esturgeon géant de l’eau">
         <i class="fish-splash" aria-hidden="true"></i>
       </div>
       <div class="fish-copy">
         <h2 id="fish-title">La prise de Thev</h2>
-        <div id="fish-track">
+        <p id="fish-wait">Thev guette le flotteur.</p>
+        <div id="fish-track" hidden>
           <p>Ferre quand le flotteur passe dans le vert.</p>
           <div class="fish-gauge" aria-hidden="true"><i id="fish-marker"></i></div>
         </div>
-        <button id="reel" class="primary" type="button">FERRER</button>
+        <button id="reel" class="primary" type="button" hidden>FERRER</button>
         <p id="fish-result" role="status" hidden></p>
         <button id="fish-return" class="primary" type="button" hidden>RETOUR AU VOL</button>
       </div>

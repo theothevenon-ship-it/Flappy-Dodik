@@ -28,7 +28,11 @@ const SOUNDS = {
   smash: [[115, 0, .12, .16, "square"], [193, .04, .13, .11, "sawtooth"], [82, .09, .18, .13, "sine"]],
   saved: [[392, 0, .12, .12, "triangle"], [523, .08, .18, .10, "triangle"], [784, .13, .23, .08, "sine"]]
 };
-const GOD_SECONDS = 6;
+const GOD_SECONDS = 8;
+const GOD_SPEED = 3.35;
+const GOD_IMPULSE = -440;
+const GOD_CALLOUTS = ["BUS DE COMBAT", "BUTIN LÉGENDAIRE", "LLAMA TROUVÉ", "DOUBLE POMPE", "TOP 1 · ZÉRO CONTRAT"];
+const GOD_COLORS = ["#fcda77", "#50edff", "#cf8cff", "#ff8fc9"];
 const TURBO_SECONDS = 8;
 const TURBO_SPEED = 1.52;
 const TURBO_IMPULSE = -218;
@@ -192,6 +196,9 @@ let firstItem = 0;
 let shield = false;
 let deflection;
 let godUntil = 0;
+let godSmashes = 0;
+let deferredEncounters = [];
+let encounterGap = 0;
 let turboUntil = 0;
 const brief = byId("brief");
 byId("brief-credit").textContent = "+" + amount(MONTHLY_SALARY);
@@ -371,7 +378,7 @@ let musicRevision = 0;
 
 function loadCue(name) {
   if (!cueBuffers.has(name)) {
-    const loading = fetch(`assets/cue-${name}.mp3`).then(response => {
+    const loading = fetch(`assets/cue-${name === "god" ? "god-rush" : name}.mp3`).then(response => {
       if (!response.ok) throw new Error("Piste indisponible");
       return response.arrayBuffer();
     }).then(data => audioContext.decodeAudioData(data));
@@ -549,6 +556,8 @@ function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDa
   offerRandom = daily ? seededRandom(seed) : Math.random;
   drawOffer = daily ? makeOfferDrawer(seededRandom(seed ^ 0x9e3779b9)) : freeOffers;
   spawned = 0;
+  deferredEncounters = [];
+  encounterGap = 0;
   firstItem = Math.floor(offerRandom() * 3);
   shield = false;
   deflection = undefined;
@@ -595,7 +604,7 @@ function flap() {
     if (resumeNotice) notice(...resumeNotice);
     resumeNotice = null;
   }
-  player.v = elapsed < turboUntil || resuming ? TURBO_IMPULSE : IMPULSE;
+  player.v = elapsed < godUntil ? GOD_IMPULSE : elapsed < turboUntil || resuming ? TURBO_IMPULSE : IMPULSE;
   player.kick = 1;
 }
 
@@ -737,7 +746,10 @@ function spawn(speed, difficulty) {
   const number = spawned + 1;
   const itemIndex = number === 3 ? 0 : number >= 18 && (number - 18) % 7 === 0
     ? 1 + (number - 18) / 7 : -1;
-  const item = number === 11 ? "police" : number === 6 && !challengeDay ? "fishing" : itemIndex < 0 ? "" : ["fish", "car", "token"][(firstItem + itemIndex) % 3];
+  const scheduled = number === 11 ? "police" : number === 6 && !challengeDay ? "fishing" : itemIndex < 0 ? "" : ["fish", "car", "token"][(firstItem + itemIndex) % 3];
+  const item = !scheduled && elapsed >= godUntil && number >= encounterGap
+    ? deferredEncounters.shift() ?? "" : scheduled;
+  if (item === "fishing" || item === "police") encounterGap = number + 3;
   const level = LEVELS[levelId];
   const flip = !item && levelId === "hard" && number >= 8 && number % 4 === 0;
   const shutter = !item && levelId === "hard" && number >= 9 && number % 4 === 1;
@@ -781,7 +793,7 @@ function updateGodStatus() {
   if (!active) godUntil = 0;
   if (!turbo) turboUntil = 0;
   const parts = [];
-  if (active) parts.push(`GOD · ${Math.ceil(godUntil - elapsed)} s`);
+  if (active) parts.push(`GOD ×${GOD_SPEED} · ${Math.ceil(godUntil - elapsed)} s`);
   if (turbo) parts.push(`206 · ${Math.ceil(turboUntil - elapsed)} s`);
   const label = parts.join(" / ");
   if (godStatus.textContent !== label) godStatus.textContent = label;
@@ -797,12 +809,26 @@ function collectCar() {
   holdPickup("car", "Peugeot 206", "+52 % de vitesse · sauts courts · 8 s");
 }
 
+function godCallout(title) {
+  const panel = byId("god-callout");
+  panel.textContent = title;
+  panel.getAnimations().forEach(animation => animation.cancel());
+  if (!motion.matches) panel.animate([
+    {transform: "translateX(-10px) scale(.93)", opacity: .65},
+    {transform: "translateX(0) scale(1)", opacity: 1}
+  ], {duration: 220, easing: "ease-out"});
+}
+
 function collectToken() {
+  turboUntil = 0;
+  godSmashes = 0;
   godUntil = elapsed + GOD_SECONDS;
+  player.v = -110;
   updateGodStatus();
+  godCallout("LE BUS EST PARTI");
   tune(SOUNDS.god);
-  burst(playerX(), player.y, 26);
-  holdPickup("token", "Fortnite · God Mode", "Traverse les obstacles · 6 s");
+  burst(playerX(), player.y, 48, GOD_COLORS);
+  holdPickup("token", "Fortnite · God Mode", "×3,35 · contrats pulvérisés · 8 s");
 }
 
 function holdPickup(kind, title, effect) {
@@ -890,9 +916,11 @@ function update(dt) {
   player.kick = Math.max(0, player.kick - dt * 7);
   flash = Math.max(0, flash - dt * 3);
   const difficulty = 1 - Math.exp(-score / 15);
+  const god = elapsed < godUntil;
+  const leavingGod = !god && godUntil > 0;
   const turbo = elapsed < turboUntil;
   const normalSpeed = (128 + difficulty * 85) * LEVELS[levelId].speed;
-  const speedFactor = turbo ? TURBO_SPEED : 1;
+  const speedFactor = god ? GOD_SPEED : turbo ? TURBO_SPEED : 1;
   const speed = normalSpeed * speedFactor;
   if (godUntil || turboUntil || !godStatus.hidden) updateGodStatus();
   glide += speed * dt;
@@ -902,7 +930,11 @@ function update(dt) {
     spawn(normalSpeed, courseDifficulty);
   }
 
-  player.v = Math.min(545, player.v + (turbo ? TURBO_GRAVITY : GRAVITY) * dt);
+  if (leavingGod) {
+    player.y = clamp(player.y, ceiling + 78, floor - 78);
+    player.v = 0;
+  }
+  player.v = Math.min(545, player.v + (god ? 1180 : turbo ? TURBO_GRAVITY : GRAVITY) * dt);
   player.y += player.v * dt;
   player.angle += (clamp(player.v / (turbo ? 1400 : 660), turbo ? -.17 : -.39, turbo ? .25 : .87) - player.angle) * Math.min(1, dt * 14);
 
@@ -932,27 +964,27 @@ function update(dt) {
     const top = obstacle.center - obstacle.gap / 2;
     const bottom = obstacle.center + obstacle.gap / 2;
     const tokenY = obstacle.center + (obstacle.bonus ? -48 : 0);
-    if (obstacle.fishing && Math.hypot(x - (obstacle.x + 50), player.y - obstacle.center) < 38) {
+    if (!god && obstacle.fishing && Math.hypot(x - (obstacle.x + 50), player.y - obstacle.center) < 38) {
       obstacle.fishing = false;
       startFishing();
       return;
     }
-    if (obstacle.police && Math.hypot(x - (obstacle.x + 50), player.y - obstacle.center) < 39) {
+    if (!god && obstacle.police && Math.hypot(x - (obstacle.x + 50), player.y - obstacle.center) < 39) {
       obstacle.police = false;
       startInterrogation();
       return;
     }
-    if (obstacle.car && Math.hypot(x - (obstacle.x + 50), player.y - tokenY) < 38) {
+    if (!god && obstacle.car && Math.hypot(x - (obstacle.x + 50), player.y - tokenY) < 38) {
       obstacle.car = false;
       collectCar();
       return;
     }
-    if (obstacle.token && Math.hypot(x - (obstacle.x + 50), player.y - tokenY) < 36) {
+    if (!god && obstacle.token && Math.hypot(x - (obstacle.x + 50), player.y - tokenY) < 36) {
       obstacle.token = false;
       collectToken();
       return;
     }
-    if (obstacle.bonus && Math.hypot(x - (obstacle.x + 50), player.y - obstacle.center) < 33) {
+    if (!god && obstacle.bonus && Math.hypot(x - (obstacle.x + 50), player.y - obstacle.center) < 33) {
       obstacle.bonus = false;
       shield = true;
       byId("shield-status").hidden = false;
@@ -968,10 +1000,19 @@ function update(dt) {
         edgeClearance(fishX - 18 * cos, fishY - 18 * sin, 9, left, right, top, bottom),
         edgeClearance(fishX + 18 * cos, fishY + 18 * sin, 9, left, right, top, bottom));
     obstacle.clearance = Math.min(obstacle.clearance, clearance);
-    if (!obstacle.deflected && clearance < 0 && elapsed < godUntil) {
+    if (!obstacle.deflected && god && left <= x + 47 && right >= x - 24) {
       obstacle.deflected = true;
       obstacle.smashed = true;
-      burst(x + 24, player.y, 18);
+      if (obstacle.fishing || obstacle.police) {
+        deferredEncounters.push(obstacle.fishing ? "fishing" : "police");
+        obstacle.fishing = obstacle.police = false;
+      }
+      godSmashes++;
+      godCallout(`${GOD_CALLOUTS[(godSmashes - 1) % GOD_CALLOUTS.length]} · ×${godSmashes}`);
+      burst(x + 34, player.y, 34, GOD_COLORS);
+      burst(x + 55, top + 8, 12, GOD_COLORS);
+      burst(x + 55, bottom - 8, 12, GOD_COLORS);
+      flash = .23;
       tune(SOUNDS.smash);
     } else if (!obstacle.deflected && clearance < 0) {
       if (!shield) {
@@ -1092,9 +1133,9 @@ police.addEventListener("cancel", event => event.preventDefault());
 function startFishing() {
   toast.hidden = true;
   setMode("fishing");
-  fishing.dataset.outcome = "";
-  byId("fish-track").hidden = false;
-  byId("reel").hidden = false;
+  fishing.dataset.scene = "wait";
+  byId("fish-wait").hidden = false;
+  byId("fish-track").hidden = byId("reel").hidden = true;
   byId("fish-result").hidden = byId("fish-return").hidden = true;
   fishing.showModal();
   const turn = {position: 0};
@@ -1103,21 +1144,32 @@ function startFishing() {
   const started = performance.now();
   function move(now) {
     if (fishingTurn !== turn || !fishing.open) return;
-    const pass = Math.max(0, now - started) / 1450 % 2;
+    const age = now - started;
+    if (age < 1050) {
+      requestAnimationFrame(move);
+      return;
+    }
+    if (fishing.dataset.scene === "wait") {
+      fishing.dataset.scene = "bite";
+      byId("fish-wait").hidden = true;
+      byId("fish-track").hidden = byId("reel").hidden = false;
+      byId("reel").focus({preventScroll: true});
+      tune([[380, 0, .13, .11, "triangle"], [580, .09, .12, .09]]);
+    }
+    const pass = Math.max(0, age - 1050) / 1450 % 2;
     turn.position = pass <= 1 ? pass : 2 - pass;
     marker.style.left = `${turn.position * 100}%`;
     requestAnimationFrame(move);
   }
   marker.style.left = "0%";
   requestAnimationFrame(move);
-  byId("reel").focus({preventScroll: true});
 }
 
 byId("reel").addEventListener("click", () => {
-  if (!fishingTurn) return;
+  if (!fishingTurn || fishing.dataset.scene !== "bite") return;
   const caught = fishingTurn.position >= .48 && fishingTurn.position <= .74;
   fishingTurn = null;
-  fishing.dataset.outcome = caught ? "caught" : "missed";
+  fishing.dataset.scene = caught ? "caught" : "missed";
   if (caught) {
     shield = true;
     byId("shield-status").hidden = false;
@@ -1450,11 +1502,24 @@ function draw() {
   if (animate && elapsed < godUntil) {
     const age = GOD_SECONDS - (godUntil - elapsed);
     if (age < 2.2) drawBattleBus(age);
-    for (let i = 0; i < 10; i++) {
-      const sparkX = viewWidth - (elapsed * (145 + i * 18) + i * 113) % viewWidth;
+    if (age > 2.2 && age < 5) {
+      const dropX = Math.round(viewWidth * .78 - (age - 2.2) * 55);
+      const dropY = Math.round(ceiling + 35 + (age - 2.2) * 38);
+      ctx.fillStyle = "#ffda8b";
+      ctx.fillRect(dropX - 10, dropY - 30, 28, 12);
+      ctx.fillRect(dropX - 6, dropY - 34, 20, 4);
+      ctx.fillRect(dropX - 3, dropY - 18, 2, 15);
+      ctx.fillRect(dropX + 10, dropY - 18, 2, 15);
+      ctx.fillStyle = "#4255d4";
+      ctx.fillRect(dropX - 7, dropY - 4, 22, 16);
+      ctx.fillStyle = "#8ff1ff";
+      ctx.fillRect(dropX - 1, dropY - 4, 10, 4);
+    }
+    for (let i = 0; i < 28; i++) {
+      const sparkX = viewWidth - (elapsed * (440 + i * 24) + i * 113) % viewWidth;
       const sparkY = ceiling + (i * 73 + 12) % (floor - ceiling);
-      ctx.fillStyle = i % 2 ? "#b894ff88" : "#7ce6ff99";
-      ctx.fillRect(Math.round(sparkX), Math.round(sparkY), 10 + i % 3 * 5, 2);
+      ctx.fillStyle = i % 3 ? "#b894ff88" : "#7ce6ff99";
+      ctx.fillRect(Math.round(sparkX), Math.round(sparkY), 16 + i % 5 * 9, i % 3 ? 2 : 3);
     }
   }
   if (deflection && animate && elapsed - deflection.at < .7) {
