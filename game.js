@@ -1380,6 +1380,60 @@ function drawItemBrackets(x, y, color) {
   }
 }
 
+function drawFishingToken(x, y, animate) {
+  drawItemBrackets(x, y, "#8ee4b5");
+  ctx.save();
+  ctx.translate(x - 34, y - 25);
+  ctx.fillStyle = "#091d26";
+  ctx.fillRect(4, 0, 60, 53);
+  ctx.fillRect(0, 5, 68, 43);
+  ctx.fillStyle = "#83cea7";
+  ctx.fillRect(4, 3, 60, 47);
+  ctx.fillStyle = "#173f42";
+  ctx.fillRect(6, 5, 56, 35);
+  ctx.fillStyle = "#245d70";
+  ctx.fillRect(6, 27, 56, 13);
+  ctx.fillStyle = "#63c0d0";
+  ctx.fillRect(9, 29, 13, 2);
+  ctx.fillRect(14, 35, 13, 2);
+  ctx.fillRect(39, 36, 15, 2);
+  const ripple = animate ? Math.floor(elapsed * 6) % 4 : 0;
+  ctx.fillRect(36 + ripple, 31, 24 - ripple * 2, 2);
+
+  // The rod arcs toward its bobber in stepped two-pixel segments.
+  const rod = [[12, 27, 8], [17, 22, 7], [22, 17, 7], [27, 13, 7], [32, 10, 7], [37, 8, 8], [44, 9, 6], [48, 11, 4]];
+  ctx.fillStyle = "#102029";
+  for (const [px, py, width] of rod) ctx.fillRect(px - 1, py - 1, width + 2, 6);
+  ctx.fillStyle = "#edb365";
+  for (const [px, py, width] of rod) ctx.fillRect(px, py, width, 3);
+  ctx.fillStyle = "#ffe5a1";
+  ctx.fillRect(29, 13, 5, 1);
+  ctx.fillRect(37, 8, 8, 1);
+  ctx.fillStyle = "#ddf8e0";
+  ctx.fillRect(50, 13, 1, 13);
+  ctx.fillRect(49, 26, 4, 2);
+  ctx.fillStyle = "#b06342";
+  ctx.fillRect(10, 29, 7, 4);
+  ctx.fillStyle = "#153040";
+  ctx.fillRect(16, 23, 8, 8);
+  ctx.fillStyle = "#f3ca74";
+  ctx.fillRect(18, 24, 4, 5);
+  ctx.fillStyle = "#f26b5e";
+  ctx.fillRect(47, 28, 8, 4);
+  ctx.fillStyle = "#fff2bc";
+  ctx.fillRect(44, 25, 2, 3);
+  ctx.fillRect(56, 24 + ripple % 2, 2, 3);
+
+  ctx.fillStyle = "#102a2e";
+  ctx.fillRect(6, 40, 56, 9);
+  ctx.fillStyle = "#fce0a4";
+  ctx.font = "700 10px Barlow Semi Condensed, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("PÊCHE · THEV", 34, 45);
+  ctx.restore();
+}
+
 function draw() {
   if (!player || !layoutReady) return;
   const animate = !motion.matches;
@@ -1425,22 +1479,7 @@ function draw() {
       drawOfficeObject(ctx, obstacle.x, top, ceiling, true, obstacle.variant);
       drawOfficeObject(ctx, obstacle.x, bottom, floor, false, obstacle.variant);
     }
-    if (obstacle.fishing) {
-      const px = Math.round(obstacle.x + 50);
-      const py = Math.round(obstacle.center);
-      drawItemBrackets(px, py, "#8ee4b5");
-      ctx.fillStyle = "#123c32";
-      ctx.fillRect(px - 35, py - 21, 70, 42);
-      ctx.fillStyle = "#90e5b3";
-      ctx.fillRect(px - 17, py - 10, 30, 3);
-      ctx.fillRect(px + 11, py - 10, 3, 16);
-      ctx.fillRect(px + 6, py + 4, 8, 3);
-      ctx.fillStyle = "#fbda96";
-      ctx.font = "700 12px Barlow Semi Condensed, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("PÊCHE · THEV", px, py + 26);
-    }
+    if (obstacle.fishing) drawFishingToken(Math.round(obstacle.x + 50), Math.round(obstacle.center), animate);
     if (obstacle.police) {
       const px = Math.round(obstacle.x + 50);
       const py = Math.round(obstacle.center);
