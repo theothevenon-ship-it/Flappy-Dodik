@@ -17,7 +17,7 @@ const POLICE_QUESTIONS = [
   ["Le procès-verbal a trois rubriques : véhicule, conducteur, passager. Où inscrire le poisson qui n’a jamais touché au volant ?", ["Véhicule", "Passager", "Conducteur"], 1],
   ["Les agents ont saisi un ticket qui dit « Deux cafés, zéro client ». Quel chiffre inquiète le chef ?", ["Zéro client", "Deux cafés", "Le numéro de la table"], 0]
 ];
-const MUSIC_CUES = ["police", "turbo", "god", "fish", "vomit"];
+const MUSIC_CUES = ["police", "turbo", "god", "fish", "vomit", "bab"];
 const SOUNDS = {
   pass: [[523, 0, .13, .12, "triangle"], [784, .038, .14, .10, "triangle"], [1046, .076, .21, .08, "sine"]],
   perfect: [[659, 0, .13, .13, "triangle"], [988, .045, .18, .10, "triangle"], [1318, .10, .25, .085, "sine"]],
@@ -177,6 +177,7 @@ let policeQuestion;
 let lastPoliceQuestion;
 let policeQuestionsLeft = [];
 let fishingTurn;
+let babTurn;
 let resumeNotice;
 let resultEntry;
 let publishing = false;
@@ -185,6 +186,7 @@ let leaderRequest = 0;
 const selectedLevel = () => game.querySelector("input[name=level]:checked").value;
 const police = byId("police");
 const fishing = byId("fishing");
+const bab = byId("bab");
 const ranking = byId("ranking");
 const rankingLevel = byId("ranking-level");
 const levelInput = id => game.querySelector(`input[name="level"][value="${id}"]`);
@@ -392,6 +394,7 @@ function loadCue(name) {
 function musicForState() {
   if (!soundEnabled || document.hidden) return "";
   if (mode === "police") return "police";
+  if (mode === "bab") return "bab";
   if (interruptRemaining > 0) return "vomit";
   if (mode === "playing") {
     if (elapsed < godUntil) return "god";
@@ -535,7 +538,7 @@ function showScore() {
 }
 
 function play(daily = mode === "home" ? Boolean(linkedDay) : Boolean(challengeDay)) {
-  if (mode === "playing" || mode === "crash" || mode === "police" || mode === "fishing" || !layoutReady) return;
+  if (mode === "playing" || mode === "crash" || mode === "police" || mode === "fishing" || mode === "bab" || !layoutReady) return;
   if (!sprite.naturalWidth) {
     sprite.addEventListener("load", () => play(daily), { once: true });
     return;
@@ -611,7 +614,7 @@ function flap() {
 }
 
 game.addEventListener("pointerdown", event => {
-  if (brief.open || stampBook.open || ranking.open || police.open || fishing.open || !event.isPrimary || event.button !== 0 || event.target.closest("button, label, input, select, a")) return;
+  if (brief.open || stampBook.open || ranking.open || police.open || fishing.open || bab.open || !event.isPrimary || event.button !== 0 || event.target.closest("button, label, input, select, a")) return;
   if (mode === "home" || mode === "playing") {
     event.preventDefault();
     flap();
@@ -630,7 +633,7 @@ if (linkedDay) {
   byId("daily").textContent = "Partie libre";
 }
 window.addEventListener("keydown", event => {
-  if (brief.open || stampBook.open || ranking.open || police.open || fishing.open || (event.code !== "Space" && event.code !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (brief.open || stampBook.open || ranking.open || police.open || fishing.open || bab.open || (event.code !== "Space" && event.code !== "ArrowUp") || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.target instanceof HTMLInputElement && event.target.type === "text") return;
   if (event.code === "Space" && (event.target === sound || (mode !== "playing" && event.target instanceof HTMLButtonElement))) return;
   event.preventDefault();
@@ -666,7 +669,7 @@ function canNotify(priority = false) {
   if (!priority && elapsed < nextNoticeAt) return false;
   const lane = playerX();
   const distance = priority ? 80 : 230;
-  return !obstacles.some(obstacle => (obstacle.car || obstacle.bonus || obstacle.token || obstacle.police || obstacle.fishing)
+  return !obstacles.some(obstacle => (obstacle.car || obstacle.bonus || obstacle.token || obstacle.police || obstacle.fishing || obstacle.bab)
     && obstacle.x + 50 >= lane - 15 && obstacle.x + 50 < lane + distance);
 }
 
@@ -749,10 +752,10 @@ function spawn(speed, difficulty) {
   const number = spawned + 1;
   const itemIndex = number === 3 ? 0 : number >= 18 && (number - 18) % 7 === 0
     ? 1 + (number - 18) / 7 : -1;
-  const scheduled = number === 11 ? "police" : number === 6 && !challengeDay ? "fishing" : itemIndex < 0 ? "" : ["fish", "car", "token"][(firstItem + itemIndex) % 3];
+  const scheduled = number === 15 && !challengeDay ? "bab" : number === 11 ? "police" : number === 6 && !challengeDay ? "fishing" : itemIndex < 0 ? "" : ["fish", "car", "token"][(firstItem + itemIndex) % 3];
   const item = !scheduled && elapsed >= godUntil && number >= encounterGap
     ? deferredEncounters.shift() ?? "" : scheduled;
-  if (item === "fishing" || item === "police") encounterGap = number + 3;
+  if (item === "fishing" || item === "police" || item === "bab") encounterGap = number + 3;
   const level = LEVELS[levelId];
   const flip = !item && levelId === "hard" && number >= 8 && number % 4 === 0;
   const shutter = !item && levelId === "hard" && number >= 9 && number % 4 === 1;
@@ -774,7 +777,7 @@ function spawn(speed, difficulty) {
   const obstacle = {
     x: viewWidth + 10, baseCenter: opening, center: opening, gap, baseGap: gap, variant, passed: false,
     bornAt: elapsed, motion: motionRange, flip, shutter, direction: (flip ? Math.floor(number / 4) : spawned) % 2 ? 1 : -1,
-    bonus: item === "fish", token: item === "token", car: item === "car", police: item === "police", fishing: item === "fishing", deflected: false, clearance: Infinity
+    bonus: item === "fish", token: item === "token", car: item === "car", police: item === "police", fishing: item === "fishing", bab: item === "bab", deflected: false, clearance: Infinity
   };
   if (obstacle.motion || obstacle.flip || obstacle.shutter) setObstacleCenter(obstacle, ceiling, floor);
   spawned++;
@@ -967,6 +970,11 @@ function update(dt) {
     const top = obstacle.center - obstacle.gap / 2;
     const bottom = obstacle.center + obstacle.gap / 2;
     const tokenY = obstacle.center + (obstacle.bonus ? -48 : 0);
+    if (!god && obstacle.bab && Math.hypot(x - (obstacle.x + 50), player.y - obstacle.center) < 38) {
+      obstacle.bab = false;
+      startBab();
+      return;
+    }
     if (!god && obstacle.fishing && Math.hypot(x - (obstacle.x + 50), player.y - obstacle.center) < 38) {
       obstacle.fishing = false;
       startFishing();
@@ -1007,9 +1015,9 @@ function update(dt) {
       obstacle.deflected = true;
       obstacle.smashed = true;
       obstacle.unpaid = godSmashes > 0;
-      if (obstacle.fishing || obstacle.police) {
-        deferredEncounters.push(obstacle.fishing ? "fishing" : "police");
-        obstacle.fishing = obstacle.police = false;
+      if (obstacle.fishing || obstacle.police || obstacle.bab) {
+        deferredEncounters.push(obstacle.fishing ? "fishing" : obstacle.police ? "police" : "bab");
+        obstacle.fishing = obstacle.police = obstacle.bab = false;
       }
       godSmashes++;
       godCallout(`${GOD_CALLOUTS[(godSmashes - 1) % GOD_CALLOUTS.length]} · ×${godSmashes}`);
@@ -1192,6 +1200,88 @@ byId("fish-return").addEventListener("click", () => {
 });
 fishing.addEventListener("cancel", event => event.preventDefault());
 
+
+const BAB_BEATS = [
+  {at: .39, width: .21, duration: 1830},
+  {at: .64, width: .17, duration: 1550},
+  {at: .48, width: .135, duration: 1300}
+];
+
+function startBab() {
+  toast.hidden = true;
+  setMode("bab");
+  bab.dataset.outcome = "";
+  byId("bab-intro").hidden = false;
+  byId("bab-track").hidden = byId("bab-hit").hidden = byId("bab-return").hidden = true;
+  byId("bab-feedback").textContent = "";
+  bab.showModal();
+  byId("bab-go").focus({preventScroll: true});
+}
+
+function babBeat(round) {
+  const beat = BAB_BEATS[round];
+  const track = byId("bab-track");
+  const marker = byId("bab-marker");
+  const turn = {round, started: performance.now(), ...beat};
+  babTurn = turn;
+  track.style.setProperty("--target-left", `${(beat.at - beat.width / 2) * 100}%`);
+  track.style.setProperty("--target-width", `${beat.width * 100}%`);
+  marker.style.left = "0%";
+  byId("bab-count").textContent = `Temps ${round + 1} / ${BAB_BEATS.length}`;
+  function move(now) {
+    if (babTurn !== turn || !bab.open) return;
+    const position = Math.max(0, now - turn.started) / turn.duration;
+    if (position > turn.at + turn.width / 2) {
+      finishBab(false, "Trop tard. Bab rembobine.");
+      return;
+    }
+    marker.style.left = `${position * 100}%`;
+    requestAnimationFrame(move);
+  }
+  requestAnimationFrame(move);
+}
+
+function finishBab(won, message) {
+  babTurn = null;
+  bab.dataset.outcome = won ? "win" : "miss";
+  byId("bab-track").hidden = byId("bab-hit").hidden = true;
+  byId("bab-feedback").textContent = message;
+  byId("bab-return").hidden = false;
+  if (won) {
+    shield = true;
+    byId("shield-status").hidden = false;
+  }
+  tune(won ? SOUNDS.perfect : SOUNDS.hit);
+  byId("bab-return").focus({preventScroll: true});
+}
+
+byId("bab-go").addEventListener("click", () => {
+  byId("bab-intro").hidden = true;
+  byId("bab-track").hidden = byId("bab-hit").hidden = false;
+  byId("bab-hit").focus({preventScroll: true});
+  babBeat(0);
+});
+
+byId("bab-hit").addEventListener("click", () => {
+  if (!babTurn) return;
+  const {round, at, width, started, duration} = babTurn;
+  const position = (performance.now() - started) / duration;
+  if (Math.abs(position - at) > width / 2) {
+    finishBab(false, position < at ? "Trop tôt. Bab rembobine." : "Trop tard. Bab rembobine.");
+  } else if (round + 1 === BAB_BEATS.length) {
+    finishBab(true, "Kama validé. Bab t’offre un bouclier.");
+  } else {
+    tune(SOUNDS.pass);
+    byId("bab-feedback").textContent = "Bien calé.";
+    babBeat(round + 1);
+  }
+});
+
+byId("bab-return").addEventListener("click", () => {
+  bab.close();
+  prepareResume();
+});
+bab.addEventListener("cancel", event => event.preventDefault());
 
 function edgeClearance(x, y, radius, left, right, top, bottom) {
   const dx = x - clamp(x, left, right);
@@ -1478,6 +1568,27 @@ function draw() {
     if (!obstacle.smashed) {
       drawOfficeObject(ctx, obstacle.x, top, ceiling, true, obstacle.variant);
       drawOfficeObject(ctx, obstacle.x, bottom, floor, false, obstacle.variant);
+    }
+    if (obstacle.bab) {
+      const px = Math.round(obstacle.x + 50);
+      const py = Math.round(obstacle.center);
+      drawItemBrackets(px, py, "#f5b667");
+      ctx.fillStyle = "#192032";
+      ctx.fillRect(px - 27, py - 17, 54, 35);
+      ctx.fillStyle = "#ad684a";
+      ctx.fillRect(px - 23, py - 12, 46, 22);
+      ctx.fillStyle = "#fdc57b";
+      ctx.fillRect(px - 9, py - 16, 18, 3);
+      ctx.fillStyle = "#21253b";
+      ctx.fillRect(px - 19, py - 8, 14, 14);
+      ctx.fillRect(px + 5, py - 8, 14, 14);
+      ctx.fillStyle = "#9ce3ad";
+      ctx.fillRect(px - 3, py - 5, 6, 3);
+      ctx.fillStyle = "#fce0a4";
+      ctx.font = "700 12px Barlow Semi Condensed, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("KAMAS · BAB", px, py + 25);
     }
     if (obstacle.fishing) drawFishingToken(Math.round(obstacle.x + 50), Math.round(obstacle.center), animate);
     if (obstacle.police) {

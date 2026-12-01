@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=25">
+  <link rel="stylesheet" href="style.css?v=26">
   <script src="obstacles.js?v=11" defer></script>
   <script src="leaderboard.js?v=1" defer></script>
-  <script src="game.js?v=27" defer></script>
+  <script src="game.js?v=28" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -143,6 +143,24 @@
         <p id="rank-status" role="status" hidden></p>
         <button class="secondary" type="submit">Fermer</button>
       </form>
+    </dialog>
+
+    <dialog id="bab" aria-labelledby="bab-title">
+      <img class="bab-scene" src="assets/bab-camp.webp" width="300" height="200" alt="Bab sourit devant sa tente bleue, près d’un poste de radio" loading="lazy">
+      <div class="bab-copy">
+        <h2 id="bab-title">Kamas avec Bab</h2>
+        <div id="bab-intro">
+          <p>Appuie quand le curseur entre dans la zone dorée. Trois temps à valider, et ça accélère.</p>
+          <button id="bab-go" class="primary" type="button">LANCER LE GROOVE</button>
+        </div>
+        <div id="bab-track" hidden>
+          <span id="bab-count"></span>
+          <div class="bab-gauge" aria-hidden="true"><i id="bab-marker"></i></div>
+        </div>
+        <button id="bab-hit" class="primary" type="button" hidden>CALER LE TEMPS</button>
+        <p id="bab-feedback" role="status"></p>
+        <button id="bab-return" class="primary" type="button" hidden>RETOUR AU VOL</button>
+      </div>
     </dialog>
 
     <dialog id="fishing" aria-labelledby="fish-title">
