@@ -163,7 +163,10 @@ let toastUntil = 0;
 let nextNoticeAt = 0;
 let queuedStory = null;
 let rareLast = false;
-let soundEnabled = false;
+const SOUND_PREFERENCE = "flappy-dodik-sound";
+let soundEnabled = true;
+let audioUnlocked = false;
+try { soundEnabled = localStorage.getItem(SOUND_PREFERENCE) !== "muted"; } catch {}
 let interruptRemaining = 0;
 let interruptFrame = -1;
 let audioContext;
@@ -392,7 +395,7 @@ function loadCue(name) {
 }
 
 function musicForState() {
-  if (!soundEnabled || document.hidden) return "";
+  if (!soundEnabled || !audioUnlocked || document.hidden) return "";
   if (mode === "police") return "police";
   if (mode === "bab") return "bab";
   if (interruptRemaining > 0) return "vomit";
@@ -437,23 +440,46 @@ function syncSoundtrack() {
   else if (soundtrack.paused) soundtrack.play().catch(() => {});
 }
 
-sound.addEventListener("click", () => {
-  soundEnabled = !soundEnabled;
+function syncSoundButton() {
   sound.setAttribute("aria-pressed", soundEnabled);
   sound.setAttribute("aria-label", soundEnabled ? "Couper le son" : "Activer le son");
-  syncSoundtrack();
+}
+
+function unlockSound() {
   if (!soundEnabled) return;
+  audioUnlocked = true;
+  syncSoundtrack();
+
   const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio) return;
+  if (!Audio || audioContext?.state === "running") return;
   try {
     audioContext ??= new Audio();
     audioContext.resume().then(() => {
       if (!soundEnabled) return;
       MUSIC_CUES.forEach(loadCue);
       syncSoundtrack();
-      tune([[520, 0, .13, .08]]);
     }).catch(() => {});
   } catch {}
+}
+
+syncSoundButton();
+sound.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  try { localStorage.setItem(SOUND_PREFERENCE, soundEnabled ? "on" : "muted"); } catch {}
+  syncSoundButton();
+  if (soundEnabled) unlockSound();
+  else syncSoundtrack();
+});
+
+function unlockOnInput(event) {
+  if (!event.isTrusted || event.target.closest?.("#sound, input, select")) return;
+  unlockSound();
+}
+
+game.addEventListener("pointerup", unlockOnInput);
+game.addEventListener("click", unlockOnInput);
+window.addEventListener("keydown", event => {
+  if (!event.repeat && ["Space", "Enter", "ArrowUp"].includes(event.code)) unlockOnInput(event);
 });
 
 function resize() {
