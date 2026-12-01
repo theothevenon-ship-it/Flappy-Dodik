@@ -1036,3 +1036,18 @@ h1 span { font-family: var(--display); letter-spacing: -.025em; }
 #bab[data-outcome="miss"] .bab-scene { animation: bab-miss 280ms steps(6); }
 @keyframes bab-cheer { 40% { transform: scale(1.05); } }
 @keyframes bab-miss { 25%, 75% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+
+.sound-hint { display: none; }
+[data-mode="home"] #sound[data-blocked="true"] + .sound-hint {
+  display: block;
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  padding: 3px 6px;
+  background: #102421;
+  color: #ffe3a2;
+  border: 1px solid #a68c54;
+  border-radius: 2px;
+  font-size: .75rem;
+  pointer-events: none;
+}

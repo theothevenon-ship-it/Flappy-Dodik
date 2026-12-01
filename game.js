@@ -165,7 +165,8 @@ let queuedStory = null;
 let rareLast = false;
 const SOUND_PREFERENCE = "flappy-dodik-sound";
 let soundEnabled = true;
-let audioUnlocked = false;
+let autoplayBlocked = false;
+let playAttempt = 0;
 try { soundEnabled = localStorage.getItem(SOUND_PREFERENCE) !== "muted"; } catch {}
 let interruptRemaining = 0;
 let interruptFrame = -1;
@@ -395,7 +396,7 @@ function loadCue(name) {
 }
 
 function musicForState() {
-  if (!soundEnabled || !audioUnlocked || document.hidden) return "";
+  if (!soundEnabled || document.hidden) return "";
   if (mode === "police") return "police";
   if (mode === "bab") return "bab";
   if (interruptRemaining > 0) return "vomit";
@@ -436,18 +437,31 @@ function syncSoundtrack() {
     }).catch(() => {});
   }
 
-  if (next !== "main") soundtrack.pause();
-  else if (soundtrack.paused) soundtrack.play().catch(() => {});
+  if (next !== "main") {
+    playAttempt++;
+    soundtrack.pause();
+  } else if (soundtrack.paused) {
+    const attempt = ++playAttempt;
+    soundtrack.play().then(() => {
+      if (attempt !== playAttempt) return;
+      autoplayBlocked = false;
+      syncSoundButton();
+    }).catch(error => {
+      if (attempt !== playAttempt || error.name !== "NotAllowedError") return;
+      autoplayBlocked = true;
+      syncSoundButton();
+    });
+  }
 }
 
 function syncSoundButton() {
-  sound.setAttribute("aria-pressed", soundEnabled);
-  sound.setAttribute("aria-label", soundEnabled ? "Couper le son" : "Activer le son");
+  sound.dataset.blocked = String(soundEnabled && autoplayBlocked);
+  sound.setAttribute("aria-pressed", soundEnabled && !autoplayBlocked);
+  sound.setAttribute("aria-label", soundEnabled && !autoplayBlocked ? "Couper le son" : "Activer le son");
 }
 
 function unlockSound() {
   if (!soundEnabled) return;
-  audioUnlocked = true;
   syncSoundtrack();
 
   const Audio = window.AudioContext || window.webkitAudioContext;
@@ -463,8 +477,14 @@ function unlockSound() {
 }
 
 syncSoundButton();
+syncSoundtrack();
 sound.addEventListener("click", () => {
+  if (soundEnabled && autoplayBlocked) {
+    unlockSound();
+    return;
+  }
   soundEnabled = !soundEnabled;
+  autoplayBlocked = false;
   try { localStorage.setItem(SOUND_PREFERENCE, soundEnabled ? "on" : "muted"); } catch {}
   syncSoundButton();
   if (soundEnabled) unlockSound();
