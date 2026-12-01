@@ -6,10 +6,11 @@
   <meta name="theme-color" content="#122424">
   <title>Flappy Dodik</title>
   <link rel="icon" href="assets/dodik.png">
-  <link rel="stylesheet" href="style.css?v=27">
+  <link rel="stylesheet" href="style.css?v=28">
   <script src="obstacles.js?v=11" defer></script>
   <script src="leaderboard.js?v=1" defer></script>
-  <script src="game.js?v=30" defer></script>
+  <script src="game.js?v=31" defer></script>
+  <script src="challenges.js?v=1" defer></script>
 </head>
 <body>
   <main id="game" data-mode="home" data-phase="0">
@@ -21,7 +22,6 @@
       <div class="shade"></div>
     </div>
     <canvas id="flight" aria-label="Zone de jeu" hidden></canvas>
-    <div id="storm" aria-hidden="true" hidden><span id="god-callout"></span></div>
     <div id="shield-orb" aria-hidden="true" hidden></div>
     <img id="pilot" src="assets/dodik.png" width="175" height="180" alt="" aria-hidden="true" hidden>
 
@@ -42,11 +42,16 @@
       <strong id="money">0 €</strong>
       <span id="duration">0 mois sans travailler</span>
     </section>
-    <div class="toast" id="toast" hidden aria-hidden="true">
+    <div class="toast" id="toast" hidden>
       <div id="event-sparks" aria-hidden="true"></div>
-      <span id="message-avatar" aria-hidden="true" hidden></span><strong id="sender" hidden></strong><span id="notice"></span><strong id="credit"></strong><img id="message-photo" src="assets/carla-photo.webp" loading="lazy" alt="Photo jointe par Carla, portrait d’une femme à une terrasse" hidden>
+      <span id="message-avatar" aria-hidden="true" hidden></span><strong id="sender" hidden></strong><span id="notice"></span><strong id="credit"></strong><button id="message-photo-link" type="button" aria-label="Examiner la photo de Carla" hidden><img id="message-photo" src="assets/carla-photo.webp" loading="lazy" alt="Photo jointe par Carla, portrait d’une femme à une terrasse"></button>
+      <button id="message-action" type="button" hidden></button>
     </div>
 
+    <div id="gearshift" hidden>
+      <div class="gear-gauge" aria-hidden="true"><i id="gear-marker"></i></div>
+      <button type="button" id="gear-lever" aria-keyshortcuts="G">RAPPORT 1</button>
+    </div>
     <div id="flight-resume" hidden>
       <button id="resume-flight" class="primary" type="button"><span>REPRENDRE LE VOL</span><span class="arrow" aria-hidden="true">→</span></button>
     </div>
@@ -151,14 +156,15 @@
       <div class="bab-copy">
         <h2 id="bab-title">Kamas avec Bab</h2>
         <div id="bab-intro">
-          <p>Appuie quand le curseur entre dans la zone dorée. Trois temps à valider, et ça accélère.</p>
+          <p>Glisse sur la table pour garder le papier dans la zone claire pendant trois secondes.</p>
           <button id="bab-go" class="primary" type="button">LANCER LE GROOVE</button>
         </div>
         <div id="bab-track" hidden>
           <span id="bab-count"></span>
-          <div class="bab-gauge" aria-hidden="true"><i id="bab-marker"></i></div>
+          <div id="bab-table" tabindex="0" aria-label="Table, glisse ou utilise les flèches gauche et droite"><i></i></div>
+          <label for="bab-stress">Papier froissé</label>
+          <progress id="bab-stress" max="1" value="0"></progress>
         </div>
-        <button id="bab-hit" class="primary" type="button" hidden>CALER LE TEMPS</button>
         <p id="bab-feedback" role="status"></p>
         <button id="bab-return" class="primary" type="button" hidden>RETOUR AU VOL</button>
       </div>
@@ -176,10 +182,13 @@
         <h2 id="fish-title">La prise de Thev</h2>
         <p id="fish-wait">Thev guette le flotteur.</p>
         <div id="fish-track" hidden>
-          <p>Ferre quand le flotteur passe dans le vert.</p>
-          <div class="fish-gauge" aria-hidden="true"><i id="fish-marker"></i></div>
+          <p id="fish-instruction">Maintiens pour mouliner, relâche pour détendre.</p>
+          <label for="fish-tension">Tension de la ligne</label>
+          <meter id="fish-tension" max="1" value=".16" high=".72" optimum=".25"></meter>
+          <label for="fish-distance">Poisson ramené</label>
+          <progress id="fish-distance" max="1" value="0"></progress>
         </div>
-        <button id="reel" class="primary" type="button" hidden>FERRER</button>
+        <button id="reel" class="primary" type="button" aria-pressed="false" hidden>MAINTENIR POUR MOULINER</button>
         <p id="fish-result" role="status" hidden></p>
         <button id="fish-return" class="primary" type="button" hidden>RETOUR AU VOL</button>
       </div>
@@ -193,11 +202,43 @@
         <span class="label">Contrôle des stups · L’Arbresle</span>
         <h2 id="police-title">Vos papiers.</h2>
         <fieldset id="police-answers" hidden>
-          <legend id="police-question"></legend>
+          <legend>Quelle ligne du PV contredit la scène ?</legend>
+          <canvas id="police-evidence" width="240" height="90" role="img"></canvas>
           <div id="police-options"></div>
         </fieldset>
-        <p id="police-stakes">Bonne réponse : gains doublés. Mauvaise réponse : garde à vue.</p>
+        <p id="police-stakes">PV corrigé : gains doublés. Erreur : garde à vue.</p>
       </div>
+    </dialog>
+
+    <dialog id="dash" class="challenge-panel" aria-labelledby="dash-title">
+      <h2 id="dash-title">Sprint cuisine</h2>
+      <canvas id="dash-course" width="360" height="144" aria-label="Parcours de saut dans la cuisine"></canvas>
+      <progress id="dash-progress" max="1" value="0" aria-label="Progression du sprint"></progress>
+      <p id="dash-status" role="status"></p>
+      <button id="dash-go" class="primary" type="button">LANCER LE SPRINT</button>
+      <button id="dash-jump" class="primary" type="button" hidden>SAUTER</button>
+      <button id="dash-return" class="primary" type="button" hidden>RETOUR AU VOL</button>
+    </dialog>
+
+    <dialog id="message-game" class="challenge-panel" aria-labelledby="message-game-title">
+      <h2 id="message-game-title"></h2>
+      <div id="carla-detective">
+        <p>Un détail trahit la photo. Examine une zone.</p>
+        <div class="carla-zones">
+          <img src="assets/carla-photo.webp" width="320" height="150" alt="Photo de la terrasse envoyée par Carla">
+          <button data-clue="table" type="button">Table</button>
+          <button data-clue="reflection" type="button">Vitrine</button>
+          <button data-clue="background" type="button">Arrière-plan</button>
+          <img id="carla-reflection" src="assets/dodik.png" width="50" height="52" alt="Dodik et son poisson dans le reflet" hidden>
+        </div>
+      </div>
+      <div id="thib-dodge">
+        <div class="thib-roo" aria-hidden="true"><i></i><b></b></div>
+        <p id="thib-feint" role="status"></p>
+        <div class="thib-controls"><button class="primary" data-dodge="gauche" type="button">← GAUCHE</button><button class="primary" data-dodge="droite" type="button">DROITE →</button></div>
+      </div>
+      <p id="message-game-result" role="status"></p>
+      <button id="message-return" class="primary" type="button" hidden>RETOUR AU VOL</button>
     </dialog>
 
     <dialog id="stamp-book" aria-labelledby="stamp-title">
@@ -211,7 +252,7 @@
     <footer class="bottom">
       <span id="footer-home">Évitez le retour à l’emploi.</span>
       <div id="next-offer" hidden>
-        <span class="offer-heading">À éviter</span><span id="shield-status" hidden>Poisson prêt</span><strong id="god-status" hidden></strong>
+        <span class="offer-heading">À éviter</span><span id="shield-status" hidden>Poisson prêt</span><strong id="turbo-status" hidden></strong>
         <strong id="next-role"></strong>
         <span id="next-detail"></span>
       </div>
